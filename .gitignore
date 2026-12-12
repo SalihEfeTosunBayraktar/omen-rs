@@ -1,0 +1,6 @@
+/target
+*.pdb
+config/user_settings.toml
+config/user_settings.toml.tmp
+docs/queue/
+tools/out/

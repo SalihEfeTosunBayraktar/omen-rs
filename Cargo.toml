@@ -1,0 +1,57 @@
+[package]
+name = "omen-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight native HP Victus / OMEN hardware monitor and fan controller"
+license = "MIT"
+repository = "https://github.com/SalihEfeTosunBayraktar/omen-rs"
+keywords = ["hp", "omen", "victus", "fan-control", "windows"]
+categories = ["hardware-support", "gui"]
+
+[features]
+default = ["require-admin"]
+require-admin = []
+
+[[bin]]
+name = "omen-rs"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["accesskit", "glow"] }
+egui = { version = "0.31", default-features = false }
+egui_extras = { version = "0.31", default-features = false, features = ["svg"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+nvml-wrapper = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+toml = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_Rpc",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_Wmi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,237 @@
+[app]
+name = "omen-rs"
+version = "0.1.0"
+target_board = "8C9C"
+target_model = "Victus by HP Gaming Laptop 16-s1xxx"
+i18n_file = "i18n.json"
+theme_file = "theme.json"
+user_settings_file = "user_settings.toml"
+cli_probe_flag = "--probe"
+cli_lang_flag = "--lang"
+cli_help_flag = "--help"
+cli_screenshot_flag = "--screenshot"
+cli_theme_flag = "--theme"
+cli_tab_flag = "--tab"
+cli_minimized_flag = "--minimized"
+cli_show_flag = "--show"
+cli_boot_safe_flag = "--apply-boot-safe"
+tab_dashboard = "dashboard"
+tab_thermal = "thermal"
+tab_coexistence = "coexistence"
+tab_settings = "settings"
+windows_font_path = "C:\\Windows\\Fonts\\segoeui.ttf"
+windows_mono_font_path = "C:\\Windows\\Fonts\\consola.ttf"
+
+[polling]
+telemetry_interval_ms = 1000
+hardware_interval_ms = 2000
+coexistence_interval_ms = 5000
+history_capacity = 120
+min_refresh_ms = 250
+max_refresh_ms = 10000
+ui_min_refresh_ms = 500
+ui_max_refresh_ms = 5000
+ui_refresh_step_ms = 250
+
+[watchdog]
+keepalive_interval_secs = 45
+ec_timeout_secs = 120
+step_delay_ms = 25
+
+[wmi]
+namespace = "root\\wmi"
+perf_namespace = "root\\cimv2"
+bios_class = "hpqBIntM"
+bios_query = "SELECT * FROM hpqBIntM"
+thermal_zone_query = "SELECT Name, Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation"
+thermal_zone_prefix = "\\_TZ.TSZ"
+input_class = "hpqBDataIn"
+method_out0 = "hpqBIOSInt0"
+method_out4 = "hpqBIOSInt4"
+method_out128 = "hpqBIOSInt128"
+method_out1024 = "hpqBIOSInt1024"
+method_out4096 = "hpqBIOSInt4096"
+param_in_data = "InData"
+param_out_data = "OutData"
+field_sign = "Sign"
+field_command = "Command"
+field_command_type = "CommandType"
+field_size = "Size"
+field_data_in = "hpqBData"
+field_return_code = "rwReturnCode"
+field_data_out = "Data"
+field_path = "__PATH"
+field_tz_name = "Name"
+field_tz_temp = "Temperature"
+signature = [83, 69, 67, 85]
+min_input_size = 4
+fan_level_input_size = 128
+rpm_multiplier = 100
+kelvin_offset = 273.15
+kelvin_decikelvin_threshold = 1000.0
+kelvin_decikelvin_divisor = 10.0
+backlight_off = 100
+backlight_on = 228
+mode_prefix_byte = 255
+mux_mask = 127
+unchanged_byte = 255
+
+[wmi.commands]
+gaming = 131080
+keyboard = 131081
+legacy_read = 1
+legacy_write = 2
+
+[wmi.command_types]
+get_system_design_data = 40
+get_fan_type = 44
+get_fan_table = 47
+get_fan_level = 45
+get_max_fan = 38
+get_temp = 35
+get_gpu_power = 33
+get_gpu_mode = 82
+get_kbd_topology = 43
+has_backlight = 1
+get_backlight = 4
+get_adapter = 15
+get_fan_count_trigger = 16
+set_fan_mode = 26
+set_fan_level = 46
+set_max_fan = 39
+set_gpu_power = 34
+set_power_limits = 41
+set_gpu_mode = 82
+set_backlight = 5
+set_idle = 49
+
+[wmi.return_codes]
+success = 0
+wrong_signature = 2
+unknown_command = 3
+unknown_cmd_type = 4
+invalid_parameters = 5
+firmware_status = 6
+
+[fan_safety]
+auto_level = 0
+forbidden_min_level = 1
+forbidden_max_level = 17
+fallback_min_level = 18
+fallback_max_level = 55
+fallback_fan_count = 2
+zero_rpm_max_temp_c = 45.0
+
+[thermal_guard]
+enabled = true
+cpu_emergency_temp_c = 92.0
+gpu_emergency_temp_c = 86.0
+stall_temp_c = 72.0
+stall_rpm_threshold = 900
+stall_consecutive_ticks = 3
+release_hysteresis_c = 8.0
+
+[thermal_policy.v0]
+balanced = 0
+performance = 1
+cool = 2
+quiet = 3
+
+[thermal_policy.v1]
+balanced = 48
+performance = 49
+cool = 80
+quiet = 48
+
+[gpu_power_presets]
+low_power = [0, 0, 1]
+balanced = [0, 1, 1]
+performance = [1, 1, 1]
+
+[coexistence]
+ogh_processes = [
+    "OmenCommandCenterBackground",
+    "OMENOverlay",
+    "OmenInstallMonitor",
+]
+ogh_passive_processes = [
+    "OmenCap",
+]
+ogh_services = [
+    "HPOmenCap",
+    "HPSysInfoCap",
+    "HPAppHelperCap",
+    "HPDiagsCap",
+    "HPNetworkCap",
+]
+bytes_per_mb = 1048576.0
+
+[memory]
+trim_on_startup_secs = 2
+trim_on_hide = true
+hidden_trim_interval_secs = 60
+restore_redraw_frames = 4
+
+[autostart]
+registry_run_subkey = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+value_name = "OmenRS"
+minimized_arg = "--minimized"
+task_name = "OmenRS_Autostart"
+boot_task_name = "OmenRS_BootSafe"
+boot_safe_arg = "--apply-boot-safe"
+schtasks_exe = "schtasks.exe"
+
+[defaults]
+theme = "omen_crimson"
+safe_mode = false
+refresh_ms = 1000
+language = "tr"
+confirm_ogh_override = false
+close_to_tray = true
+autostart_enabled = false
+start_minimized = true
+auto_apply_on_startup = true
+
+[fan_curve]
+min_temp_c = 35
+max_temp_c = 100
+display_min_temp_c = 40
+display_max_temp_c = 95
+min_speed_pct = 0
+max_speed_pct = 100
+speed_step_pct = 5
+min_hysteresis_c = 1
+max_hysteresis_c = 10
+default_hysteresis_c = 3
+default_sensor = "max_cpu_gpu"
+default_preset = "balanced"
+min_points = 2
+max_points = 8
+max_saved_profiles = 16
+max_profile_name_len = 32
+
+[fan_curve.presets]
+quiet = [
+    { temp_c = 40, speed_pct = 20 },
+    { temp_c = 50, speed_pct = 25 },
+    { temp_c = 60, speed_pct = 35 },
+    { temp_c = 70, speed_pct = 50 },
+    { temp_c = 80, speed_pct = 70 },
+    { temp_c = 90, speed_pct = 90 },
+]
+balanced = [
+    { temp_c = 40, speed_pct = 25 },
+    { temp_c = 50, speed_pct = 35 },
+    { temp_c = 60, speed_pct = 48 },
+    { temp_c = 70, speed_pct = 65 },
+    { temp_c = 80, speed_pct = 82 },
+    { temp_c = 90, speed_pct = 100 },
+]
+gaming = [
+    { temp_c = 40, speed_pct = 35 },
+    { temp_c = 50, speed_pct = 48 },
+    { temp_c = 60, speed_pct = 64 },
+    { temp_c = 70, speed_pct = 80 },
+    { temp_c = 80, speed_pct = 92 },
+    { temp_c = 90, speed_pct = 100 },
+]
