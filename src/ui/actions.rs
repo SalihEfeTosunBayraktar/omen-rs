@@ -1,31 +1,31 @@
 use crate::config::app_config::AppMetadata;
 use crate::config::fan_curve_config::FanCurveSection;
 use crate::model::fan_curve::{FanCurveConfig, FanCurvePresetId};
-use crate::model::hardware::{GpuPowerPreset, ThermalProfile};
+use crate::model::hardware::{FanMode, ThermalProfile};
 use crate::service::curve_evaluator::sanitize_curve;
 use crate::ui::worker_protocol::WorkerCommand;
 
-// Gezinme sekmeleri / Top-level desktop UI navigation tabs
+const PREVIEW_FAN_LEVEL: u8 = 28;
+
+// Tepsi açılır penceresi görünümleri / Compact tray flyout views
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavTab {
-    Dashboard,
-    Thermal,
+    Main,
     Settings,
 }
 
 impl NavTab {
-    pub const ALL: [NavTab; 3] = [
-        NavTab::Dashboard,
-        NavTab::Thermal,
-        NavTab::Settings,
-    ];
+    pub const ALL: [NavTab; 2] = [NavTab::Main, NavTab::Settings];
 
-    // --tab CLI argümanını config tab adlarından çözer / Resolves --tab CLI value from config
+    // --tab CLI argümanını config tab adlarından ve eski takma adlardan çözer / Resolves --tab CLI value
     pub fn from_cli_name(name: &str, meta: &AppMetadata) -> Option<Self> {
-        if name.eq_ignore_ascii_case(&meta.tab_dashboard) {
-            Some(Self::Dashboard)
-        } else if name.eq_ignore_ascii_case(&meta.tab_thermal) {
-            Some(Self::Thermal)
+        if name.eq_ignore_ascii_case(&meta.tab_main)
+            || name.eq_ignore_ascii_case(&meta.tab_dashboard)
+            || name.eq_ignore_ascii_case(&meta.tab_thermal)
+            || name.eq_ignore_ascii_case(&meta.tab_manual)
+            || name.eq_ignore_ascii_case(&meta.tab_curve)
+        {
+            Some(Self::Main)
         } else if name.eq_ignore_ascii_case(&meta.tab_settings)
             || name.eq_ignore_ascii_case(&meta.tab_coexistence)
         {
@@ -36,7 +36,41 @@ impl NavTab {
     }
 }
 
-// Arayüzden iş katmanına gönderilecek niyetler / Dispatched user actions from views
+// Yalnız --screenshot modunda önizleme fan modu / Preview fan mode strictly for --screenshot captures
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScreenshotPreviewMode {
+    Manual,
+    Curve,
+}
+
+impl ScreenshotPreviewMode {
+    // --tab argümanından ekran görüntüsü önizleme modunu çözer / Resolves preview mode from --tab flag
+    pub fn from_cli_name(name: &str, meta: &AppMetadata) -> Option<Self> {
+        if name.eq_ignore_ascii_case(&meta.tab_manual) {
+            Some(Self::Manual)
+        } else if name.eq_ignore_ascii_case(&meta.tab_curve) {
+            Some(Self::Curve)
+        } else {
+            None
+        }
+    }
+
+    // Donanıma yazmadan görsel önizleme FanMode değeri üretir / Produces visual-only preview FanMode
+    pub fn to_fan_mode(self) -> FanMode {
+        match self {
+            Self::Manual => FanMode::Manual {
+                cpu_level: PREVIEW_FAN_LEVEL,
+                gpu_level: PREVIEW_FAN_LEVEL,
+            },
+            Self::Curve => FanMode::Curve {
+                cpu_level: PREVIEW_FAN_LEVEL,
+                gpu_level: PREVIEW_FAN_LEVEL,
+            },
+        }
+    }
+}
+
+// Arayüzden iş katmanına gönderilecek niyetler / Dispatched user actions from flyout views
 #[derive(Debug, Clone)]
 pub enum UiAction {
     RefreshNow,
@@ -45,6 +79,8 @@ pub enum UiAction {
     SetLanguage(String),
     SelectTab(NavTab),
     SetSafeMode(bool),
+    SetConfirmOghOverride(bool),
+    SetRefreshInterval(u64),
     ApplyThermalProfile(ThermalProfile),
     ApplyFanAuto,
     ApplyFanManual { cpu_level: u8, gpu_level: u8 },
@@ -56,7 +92,6 @@ pub enum UiAction {
     RenameFanProfile { id: String, new_name: String },
     DeleteFanProfile(String),
     SetMaxFan(bool),
-    ApplyGpuPowerPreset(GpuPowerPreset),
     SetBacklight(bool),
     ConfirmPendingOghAction,
     CancelPendingOghAction,
@@ -65,8 +100,8 @@ pub enum UiAction {
     SetAutostartEnabled(bool),
     SetStartMinimized(bool),
     SetAutoApplyOnStartup(bool),
-    SaveSettings,
     ResetSettings,
+    ExitApp,
 }
 
 // Donanım yazma niyetini WorkerCommand komutuna dönüştürür / Maps write UiAction to WorkerCommand
@@ -95,7 +130,6 @@ pub fn translate_write_action(
             enabled: *enabled,
             restore_profile: (!*enabled).then_some(*selected_profile),
         }),
-        UiAction::ApplyGpuPowerPreset(preset) => Some(WorkerCommand::SetGpuPowerPreset(*preset)),
         UiAction::SetBacklight(enabled) => Some(WorkerCommand::SetBacklight(*enabled)),
         _ => None,
     }

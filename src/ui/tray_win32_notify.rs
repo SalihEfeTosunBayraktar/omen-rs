@@ -32,6 +32,7 @@ pub struct TraySharedState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MenuSelection {
     ToggleWindow,
+    TrayLeftClick,
     SetFanAuto,
     SetMaxFan,
     Exit,

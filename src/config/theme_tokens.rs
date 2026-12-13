@@ -31,33 +31,23 @@ pub struct TypographyTokens {
     pub mono_metric: f32,
 }
 
-// Pencere, ızgara ve grafik düzen belirteçleri / Window, grid, and chart layout tokens
+// Tepsi açılır penceresi ve fan eğrisi düzen belirteçleri / Tray flyout and curve layout tokens
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutTokens {
-    pub window_width: f32,
-    pub window_height: f32,
-    pub min_window_width: f32,
-    pub min_window_height: f32,
-    pub header_height: f32,
-    pub resize_border_px: f32,
-    pub top_resize_border_px: f32,
-    pub win_ctrl_width: f32,
-    pub win_ctrl_height: f32,
-    pub win_ctrl_icon: f32,
-    pub sidebar_width: f32,
-    pub wide_breakpoint: f32,
-    pub compact_header_breakpoint: f32,
-    pub desktop_grid_breakpoint: f32,
-    pub tablet_grid_breakpoint: f32,
-    pub card_min_height: f32,
-    pub compact_card_min_height: f32,
-    pub chart_height: f32,
+    pub flyout_width: f32,
+    pub flyout_margin_px: f32,
+    pub flyout_header_height: f32,
+    pub flyout_icon_btn_size: f32,
+    pub flyout_height_compact: f32,
+    pub flyout_height_manual: f32,
+    pub flyout_height_curve: f32,
+    pub flyout_height_settings: f32,
+    pub flyout_banner_extra_px: f32,
     pub bar_height: f32,
     pub icon_sm: f32,
     pub icon_md: f32,
     pub icon_lg: f32,
     pub stroke_width: f32,
-    pub chart_stroke_width: f32,
     pub pill_pad_x: f32,
     pub pill_pad_y: f32,
     pub curve_canvas_height: f32,
@@ -78,22 +68,31 @@ pub fn validate_dimension_tokens(
 ) -> Result<(), ConfigError> {
     if spacing.md <= 0.0
         || typography.body <= 0.0
-        || layout.window_width <= 0.0
-        || layout.header_height <= 0.0
-        || layout.resize_border_px <= 0.0
-        || layout.top_resize_border_px <= 0.0
-        || layout.win_ctrl_width <= 0.0
-        || layout.win_ctrl_height <= 0.0
-        || layout.win_ctrl_icon <= 0.0
-        || layout.wide_breakpoint <= 0.0
-        || layout.compact_header_breakpoint <= 0.0
-        || layout.tablet_grid_breakpoint <= 0.0
-        || layout.desktop_grid_breakpoint <= layout.tablet_grid_breakpoint
-        || layout.compact_card_min_height <= 0.0
+        || layout.bar_height <= 0.0
+        || layout.stroke_width <= 0.0
         || layout.curve_canvas_height <= 0.0
     {
         return Err(ConfigError::Validation(
             "spacing, typography, and layout tokens must be positive".into(),
+        ));
+    }
+    validate_flyout_tokens(layout)
+}
+
+// Tepsi açılır penceresi düzen belirteçlerinin pozitifliğini doğrular / Validates positive flyout tokens
+fn validate_flyout_tokens(layout: &LayoutTokens) -> Result<(), ConfigError> {
+    if layout.flyout_width <= 0.0
+        || layout.flyout_margin_px <= 0.0
+        || layout.flyout_header_height <= 0.0
+        || layout.flyout_icon_btn_size <= 0.0
+        || layout.flyout_height_compact <= 0.0
+        || layout.flyout_height_manual <= 0.0
+        || layout.flyout_height_curve <= 0.0
+        || layout.flyout_height_settings <= 0.0
+        || layout.flyout_banner_extra_px <= 0.0
+    {
+        return Err(ConfigError::Validation(
+            "flyout layout tokens must be positive".into(),
         ));
     }
     Ok(())

@@ -1,16 +1,22 @@
 use crate::service::AutostartService;
 use crate::ui::state::{UiAction, UiState, WorkerCommand, WorkerHandle};
 
-// Arayüzden gelen eylem listesini durum ve arka plan işçisine uygular / Dispatches UI actions
+// Arayüzden gelen eylem listesini uygular; çıkış istendiyse true döner / Dispatches actions -> exit flag
 pub fn dispatch_ui_actions(
     state: &mut UiState,
     worker: &WorkerHandle,
     autostart: Option<&AutostartService>,
     actions: Vec<UiAction>,
-) {
+) -> bool {
+    let mut exit_requested = false;
     for action in actions {
+        if matches!(action, UiAction::ExitApp) {
+            exit_requested = true;
+            continue;
+        }
         dispatch_ui_action(state, worker, autostart, action);
     }
+    exit_requested
 }
 
 fn dispatch_ui_action(
@@ -57,6 +63,14 @@ fn dispatch_settings_or_write_action(
     action: UiAction,
 ) {
     match action {
+        UiAction::SetConfirmOghOverride(enabled) => {
+            let _ = state.set_confirm_ogh_override(enabled);
+        }
+        UiAction::SetRefreshInterval(ms) => {
+            if let Ok(clamped) = state.set_refresh_interval(ms) {
+                worker.send(WorkerCommand::SetRefreshInterval(clamped));
+            }
+        }
         UiAction::TerminateOghProcess { pid, name } => {
             worker.send(WorkerCommand::TerminateOghProcess { pid, name });
         }
@@ -71,11 +85,6 @@ fn dispatch_settings_or_write_action(
         }
         UiAction::SetAutoApplyOnStartup(on) => {
             let _ = state.set_auto_apply_on_startup(on);
-        }
-        UiAction::SaveSettings => {
-            if let Ok(ms) = state.save_draft_settings() {
-                sync_worker_preferences(state, worker, ms);
-            }
         }
         UiAction::ResetSettings => {
             if let Ok(ms) = state.reset_settings_with_autostart(autostart) {

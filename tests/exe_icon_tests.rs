@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use omen_rs::config::ConfigLoader;
 use omen_rs::ui::ico_encoder::{encode_theme_ico, STANDARD_ICO_SIZES};
 use omen_rs::ui::win32_res::{encode_ico_and_manifest_to_res, encode_ico_to_res, parse_ico_entries};
+use omen_rs::ui::window_icon::build_window_icon_rgba;
 
 const ICO_REL_PATH: &str = "assets/icon/omen-rs.ico";
 const MANIFEST_REL_PATH: &str = "assets/icon/omen-rs.manifest";
@@ -177,4 +178,45 @@ fn res_encoder_embeds_uac_manifest_as_rt_manifest_resource() {
 
     // Boş manifest reddedilmeli / Empty manifest must be rejected
     assert!(encode_ico_and_manifest_to_res(&ico_bytes, Some(&[])).is_err());
+}
+
+#[test]
+fn monochrome_diamond_v_emblem_is_pure_white_and_legible_across_ico_sizes() {
+    let bundle = ConfigLoader::load_from_dir(&repo_root().join("config"))
+        .expect("config should load");
+    // Sıfır boyut sınır durumu boş tampon dönmeli / Zero-size boundary returns empty buffer
+    assert!(build_window_icon_rgba(&bundle.theme, 0).is_empty());
+
+    for size in STANDARD_ICO_SIZES {
+        let rgba = build_window_icon_rgba(&bundle.theme, size);
+        assert_eq!(rgba.len(), (size * size * 4) as usize);
+        let (pixels, _) = rgba.as_chunks::<4>();
+        let at = |x: u32, y: u32| -> [u8; 4] { pixels[(y * size + x) as usize] };
+
+        // Tüm görünür pikseller düz beyaz (#FFFFFF), saydam pikseller sıfır olmalı / Flat white only
+        assert!(pixels.iter().all(|px| {
+            if px[3] == 0 {
+                *px == [0, 0, 0, 0]
+            } else {
+                px[0] == 255 && px[1] == 255 && px[2] == 255
+            }
+        }));
+        // Dört köşe saydam olmalı / All four corners must be transparent
+        assert_eq!(at(0, 0), [0, 0, 0, 0]);
+        assert_eq!(at(size - 1, 0), [0, 0, 0, 0]);
+        assert_eq!(at(0, size - 1), [0, 0, 0, 0]);
+        assert_eq!(at(size - 1, size - 1), [0, 0, 0, 0]);
+
+        // Elmas üst/sağ kenarı ve V alt ucu yüksek opaklıkta beyaz, V içi boşluk saydam olmalı / Diamond + V checks
+        let mid = size / 2;
+        let top_y = (size as f32 * 0.08) as u32;
+        let right_x = (size as f32 * 0.92) as u32;
+        let v_apex_y = (size as f32 * 0.66) as u32;
+        let v_hollow_y = (size as f32 * 0.40) as u32;
+        assert!(pixels.contains(&[255, 255, 255, 255]), "expected opaque white at {size}px");
+        assert!(at(mid, top_y)[3] >= 180, "top diamond border missing at {size}px");
+        assert!(at(right_x, mid)[3] >= 180, "right diamond border missing at {size}px");
+        assert!(at(mid, v_apex_y)[3] >= 180, "V apex missing at {size}px");
+        assert_eq!(at(mid, v_hollow_y)[3], 0, "V hollow must remain clear at {size}px");
+    }
 }

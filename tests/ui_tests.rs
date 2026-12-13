@@ -106,19 +106,19 @@ fn sample_worker_snapshot(conflict: bool) -> WorkerSnapshot {
 #[test]
 fn ui_state_transitions_and_safe_mode_guard() {
     let mut state = UiState::new(load_bundle());
-    assert_eq!(state.active_tab, NavTab::Dashboard);
+    assert_eq!(state.active_tab, NavTab::Main);
     assert_eq!(state.active_theme_id(), "omen_crimson");
     assert!(state.is_dark());
     assert!(!state.is_safe_mode());
     state.set_safe_mode_local(true);
     assert!(state.is_safe_mode());
 
-    state.set_tab(NavTab::Thermal);
-    assert_eq!(state.active_tab, NavTab::Thermal);
+    state.set_tab(NavTab::Settings);
+    assert_eq!(state.active_tab, NavTab::Settings);
 
     state.set_language("en");
     assert_eq!(state.language(), "en");
-    assert_eq!(state.text("nav.dashboard"), "Overview");
+    assert_eq!(state.text("settings.title"), "Settings");
 
     let blocked = state.try_translate_write(&UiAction::ApplyThermalProfile(
         ThermalProfile::Performance,

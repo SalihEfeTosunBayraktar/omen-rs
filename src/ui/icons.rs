@@ -4,53 +4,41 @@ use egui::{Color32, Image, Vec2};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IconId {
     Logo,
-    Dashboard,
     Fan,
     Cpu,
     Gpu,
     Memory,
     Battery,
-    Thermometer,
     Shield,
-    Lock,
-    Unlock,
     Settings,
     Sun,
     Moon,
     Alert,
     Activity,
     Keyboard,
-    Refresh,
-    WinMinimize,
-    WinMaximize,
-    WinRestore,
-    WinClose,
+    Link,
+    ArrowLeft,
+    Power,
 }
 
 // Test ve doğrulama için tüm ikon listesi / Full icon registry for asset verification
 pub const ALL_ICONS: &[IconId] = &[
     IconId::Logo,
-    IconId::Dashboard,
     IconId::Fan,
     IconId::Cpu,
     IconId::Gpu,
     IconId::Memory,
     IconId::Battery,
-    IconId::Thermometer,
     IconId::Shield,
-    IconId::Lock,
-    IconId::Unlock,
     IconId::Settings,
     IconId::Sun,
     IconId::Moon,
     IconId::Alert,
     IconId::Activity,
     IconId::Keyboard,
-    IconId::Refresh,
-    IconId::WinMinimize,
-    IconId::WinMaximize,
-    IconId::WinRestore,
-    IconId::WinClose,
+    IconId::Link,
+    IconId::ArrowLeft,
+    IconId::Power,
 ];
 
 impl IconId {
@@ -58,27 +46,21 @@ impl IconId {
     pub fn file_name(self) -> &'static str {
         match self {
             Self::Logo => "logo.svg",
-            Self::Dashboard => "dashboard.svg",
             Self::Fan => "fan.svg",
             Self::Cpu => "cpu.svg",
             Self::Gpu => "gpu.svg",
             Self::Memory => "memory.svg",
             Self::Battery => "battery.svg",
-            Self::Thermometer => "thermometer.svg",
             Self::Shield => "shield.svg",
-            Self::Lock => "lock.svg",
-            Self::Unlock => "unlock.svg",
             Self::Settings => "settings.svg",
             Self::Sun => "sun.svg",
             Self::Moon => "moon.svg",
             Self::Alert => "alert.svg",
             Self::Activity => "activity.svg",
             Self::Keyboard => "keyboard.svg",
-            Self::Refresh => "refresh.svg",
-            Self::WinMinimize => "win_minimize.svg",
-            Self::WinMaximize => "win_maximize.svg",
-            Self::WinRestore => "win_restore.svg",
-            Self::WinClose => "win_close.svg",
+            Self::Link => "link.svg",
+            Self::ArrowLeft => "arrow_left.svg",
+            Self::Power => "power.svg",
         }
     }
 
@@ -86,27 +68,21 @@ impl IconId {
     pub fn uri(self) -> &'static str {
         match self {
             Self::Logo => "bytes://icons/logo.svg",
-            Self::Dashboard => "bytes://icons/dashboard.svg",
             Self::Fan => "bytes://icons/fan.svg",
             Self::Cpu => "bytes://icons/cpu.svg",
             Self::Gpu => "bytes://icons/gpu.svg",
             Self::Memory => "bytes://icons/memory.svg",
             Self::Battery => "bytes://icons/battery.svg",
-            Self::Thermometer => "bytes://icons/thermometer.svg",
             Self::Shield => "bytes://icons/shield.svg",
-            Self::Lock => "bytes://icons/lock.svg",
-            Self::Unlock => "bytes://icons/unlock.svg",
             Self::Settings => "bytes://icons/settings.svg",
             Self::Sun => "bytes://icons/sun.svg",
             Self::Moon => "bytes://icons/moon.svg",
             Self::Alert => "bytes://icons/alert.svg",
             Self::Activity => "bytes://icons/activity.svg",
             Self::Keyboard => "bytes://icons/keyboard.svg",
-            Self::Refresh => "bytes://icons/refresh.svg",
-            Self::WinMinimize => "bytes://icons/win_minimize.svg",
-            Self::WinMaximize => "bytes://icons/win_maximize.svg",
-            Self::WinRestore => "bytes://icons/win_restore.svg",
-            Self::WinClose => "bytes://icons/win_close.svg",
+            Self::Link => "bytes://icons/link.svg",
+            Self::ArrowLeft => "bytes://icons/arrow_left.svg",
+            Self::Power => "bytes://icons/power.svg",
         }
     }
 
@@ -114,27 +90,21 @@ impl IconId {
     pub fn bytes(self) -> &'static [u8] {
         match self {
             Self::Logo => include_bytes!("../../assets/icons/logo.svg"),
-            Self::Dashboard => include_bytes!("../../assets/icons/dashboard.svg"),
             Self::Fan => include_bytes!("../../assets/icons/fan.svg"),
             Self::Cpu => include_bytes!("../../assets/icons/cpu.svg"),
             Self::Gpu => include_bytes!("../../assets/icons/gpu.svg"),
             Self::Memory => include_bytes!("../../assets/icons/memory.svg"),
             Self::Battery => include_bytes!("../../assets/icons/battery.svg"),
-            Self::Thermometer => include_bytes!("../../assets/icons/thermometer.svg"),
             Self::Shield => include_bytes!("../../assets/icons/shield.svg"),
-            Self::Lock => include_bytes!("../../assets/icons/lock.svg"),
-            Self::Unlock => include_bytes!("../../assets/icons/unlock.svg"),
             Self::Settings => include_bytes!("../../assets/icons/settings.svg"),
             Self::Sun => include_bytes!("../../assets/icons/sun.svg"),
             Self::Moon => include_bytes!("../../assets/icons/moon.svg"),
             Self::Alert => include_bytes!("../../assets/icons/alert.svg"),
             Self::Activity => include_bytes!("../../assets/icons/activity.svg"),
             Self::Keyboard => include_bytes!("../../assets/icons/keyboard.svg"),
-            Self::Refresh => include_bytes!("../../assets/icons/refresh.svg"),
-            Self::WinMinimize => include_bytes!("../../assets/icons/win_minimize.svg"),
-            Self::WinMaximize => include_bytes!("../../assets/icons/win_maximize.svg"),
-            Self::WinRestore => include_bytes!("../../assets/icons/win_restore.svg"),
-            Self::WinClose => include_bytes!("../../assets/icons/win_close.svg"),
+            Self::Link => include_bytes!("../../assets/icons/link.svg"),
+            Self::ArrowLeft => include_bytes!("../../assets/icons/arrow_left.svg"),
+            Self::Power => include_bytes!("../../assets/icons/power.svg"),
         }
     }
 
@@ -142,37 +112,31 @@ impl IconId {
     pub fn alt_label(self) -> &'static str {
         match self {
             Self::Logo => "Omen-RS",
-            Self::Dashboard => "Dashboard",
             Self::Fan => "Fan",
             Self::Cpu => "CPU",
             Self::Gpu => "GPU",
             Self::Memory => "Memory",
             Self::Battery => "Battery",
-            Self::Thermometer => "Temperature",
             Self::Shield => "Shield",
-            Self::Lock => "Lock",
-            Self::Unlock => "Unlock",
             Self::Settings => "Settings",
             Self::Sun => "Light Theme",
             Self::Moon => "Dark Theme",
             Self::Alert => "Alert",
             Self::Activity => "Activity",
             Self::Keyboard => "Keyboard",
-            Self::Refresh => "Refresh",
-            Self::WinMinimize => "Minimize Window",
-            Self::WinMaximize => "Maximize Window",
-            Self::WinRestore => "Restore Window",
-            Self::WinClose => "Close Window",
+            Self::Link => "Link Fans",
+            Self::ArrowLeft => "Back",
+            Self::Power => "Exit",
         }
     }
 
     // Yerelleştirilmiş ekran okuyucu anahtarını döndürür / Returns i18n accessibility key when applicable
     pub fn a11y_key(self) -> Option<&'static str> {
         match self {
-            Self::WinMinimize => Some("a11y.win_minimize"),
-            Self::WinMaximize => Some("a11y.win_maximize"),
-            Self::WinRestore => Some("a11y.win_restore"),
-            Self::WinClose => Some("a11y.win_close"),
+            Self::Settings => Some("a11y.settings_button"),
+            Self::Link => Some("a11y.link_fans"),
+            Self::ArrowLeft => Some("a11y.back_button"),
+            Self::Power => Some("a11y.exit_button"),
             _ => None,
         }
     }

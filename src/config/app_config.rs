@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::autostart_config::AutostartConfig;
 use crate::config::fan_curve_config::FanCurveSection;
+use crate::config::flyout_config::FlyoutConfig;
 use crate::config::memory_config::MemoryConfig;
 use crate::config::wmi_config::WmiConfig;
 use crate::model::error::ConfigError;
@@ -20,6 +21,8 @@ pub struct AppConfig {
     pub gpu_power_presets: GpuPowerPresetsConfig,
     pub coexistence: CoexistenceConfig,
     pub memory: MemoryConfig,
+    #[serde(default)]
+    pub flyout: FlyoutConfig,
     pub autostart: AutostartConfig,
     pub defaults: DefaultUserPrefs,
     pub fan_curve: FanCurveSection,
@@ -43,8 +46,11 @@ pub struct AppMetadata {
     pub cli_minimized_flag: String,
     pub cli_show_flag: String,
     pub cli_boot_safe_flag: String,
+    pub tab_main: String,
     pub tab_dashboard: String,
     pub tab_thermal: String,
+    pub tab_manual: String,
+    pub tab_curve: String,
     pub tab_coexistence: String,
     pub tab_settings: String,
     pub windows_font_path: String,
@@ -192,6 +198,7 @@ impl AppConfig {
         self.thermal_guard.validate()?;
         self.fan_curve.validate()?;
         self.memory.validate()?;
+        self.flyout.validate()?;
         self.autostart.validate()?;
         Ok(())
     }

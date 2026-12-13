@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use egui::{Event, UserData, ViewportCommand};
 
-const MIN_POST_SNAPSHOT_FRAMES: u32 = 3;
+const MIN_POST_SNAPSHOT_FRAMES: u32 = 5;
 const MAX_CAPTURE_WAIT_MS: u64 = 6000;
 pub const CAPTURE_REPAINT_MS: u64 = 60;
 

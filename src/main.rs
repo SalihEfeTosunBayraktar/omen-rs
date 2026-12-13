@@ -8,12 +8,12 @@ use std::time::{Duration, Instant};
 
 const PROBE_CPU_WARMUP_MS: u64 = 120;
 
-use omen_rs::config::{ConfigBundle, ConfigLoader};
+use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
 use omen_rs::hardware::{
     BiosTransport, ProcessCoexistenceDetector, SystemTelemetryProvider, WindowsWmiBios,
 };
 use omen_rs::service::{format_probe_report, run_boot_safe_live, MonitorService};
-use omen_rs::ui::actions::NavTab;
+use omen_rs::ui::actions::{NavTab, ScreenshotPreviewMode};
 use omen_rs::ui::{launch_gui, resolve_start_minimized, GuiLaunchOptions};
 
 // Uygulama kompozisyon kökü / Composition root dispatching GUI, --probe, --screenshot, or --help
@@ -58,23 +58,37 @@ fn parse_launch_options(
     bundle: &mut ConfigBundle,
     lang: String,
 ) -> GuiLaunchOptions {
+    let meta = bundle.app.app.clone();
+    let screenshot_path = flag_value(args, &meta.cli_screenshot_flag).map(PathBuf::from);
+    if screenshot_path.is_some() {
+        // Ekran görüntüsünde yerel kullanıcı profili veya kişisel ayar sızıntısını önler / Clean defaults
+        bundle.user_settings = UserSettings::from_defaults(&bundle.app);
+    }
     bundle.user_settings.language = lang;
-    if let Some(theme_override) = flag_value(args, &bundle.app.app.cli_theme_flag) {
+    if let Some(theme_override) = flag_value(args, &meta.cli_theme_flag) {
         bundle.user_settings.theme = theme_override;
     }
-    let meta = &bundle.app.app;
-    let screenshot_path = flag_value(args, &meta.cli_screenshot_flag).map(PathBuf::from);
-    let initial_tab = flag_value(args, &meta.cli_tab_flag)
-        .and_then(|val| NavTab::from_cli_name(&val, meta));
-    let cli_minimized = args.iter().any(|arg| arg == &meta.cli_minimized_flag);
-    let cli_show = args.iter().any(|arg| arg == &meta.cli_show_flag);
+    let (initial_tab, screenshot_preview) = parse_tab_launch(args, &meta, screenshot_path.is_some());
     let start_minimized = resolve_start_minimized(
-        cli_minimized,
-        cli_show,
+        args.iter().any(|arg| arg == &meta.cli_minimized_flag),
+        args.iter().any(|arg| arg == &meta.cli_show_flag),
         bundle.user_settings.start_minimized,
         screenshot_path.is_some(),
     );
-    GuiLaunchOptions { screenshot_path, initial_tab, start_minimized }
+    GuiLaunchOptions { screenshot_path, initial_tab, screenshot_preview, start_minimized }
+}
+
+fn parse_tab_launch(
+    args: &[String],
+    meta: &omen_rs::config::app_config::AppMetadata,
+    is_screenshot: bool,
+) -> (Option<NavTab>, Option<ScreenshotPreviewMode>) {
+    let tab_flag = flag_value(args, &meta.cli_tab_flag);
+    let initial_tab = tab_flag.as_deref().and_then(|v| NavTab::from_cli_name(v, meta));
+    let preview = is_screenshot
+        .then(|| tab_flag.as_deref().and_then(|v| ScreenshotPreviewMode::from_cli_name(v, meta)))
+        .flatten();
+    (initial_tab, preview)
 }
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {

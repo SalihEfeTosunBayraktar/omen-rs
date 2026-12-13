@@ -36,16 +36,16 @@ fn rejects_invalid_watchdog_interval() {
 fn i18n_resolves_turkish_english_and_fallback() {
     let bundle = ConfigLoader::load_from_dir(&config_dir()).expect("config bundle should load");
     assert_eq!(
-        bundle.i18n.text("tr", "safe_mode.locked"),
-        "Güvenli Mod Etkin (Salt Okunur)"
+        bundle.i18n.text("tr", "settings.safe_mode"),
+        "Güvenli Mod (Salt Okunur)"
     );
     assert_eq!(
-        bundle.i18n.text("en", "safe_mode.locked"),
-        "Safe Mode Enabled (Read-Only)"
+        bundle.i18n.text("en", "settings.safe_mode"),
+        "Safe Mode (Read-Only)"
     );
     assert_eq!(
-        bundle.i18n.text("de", "safe_mode.locked"),
-        "Güvenli Mod Etkin (Salt Okunur)"
+        bundle.i18n.text("de", "settings.safe_mode"),
+        "Güvenli Mod (Salt Okunur)"
     );
     assert_eq!(bundle.i18n.text("tr", "missing.key"), "missing.key");
 }

@@ -17,6 +17,7 @@ pub const MAX_TOOLTIP_UTF16_CHARS: usize = 127;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayEvent {
     ShowWindow,
+    ShowFromTrayClick,
     HideWindow,
     SetFanAuto,
     SetMaxFan,
@@ -48,6 +49,7 @@ impl TrayLabels {
 pub struct TrayDispatch {
     pub worker_cmd: Option<WorkerCommand>,
     pub reveal_window: bool,
+    pub from_tray_click: bool,
     pub hide_window: bool,
     pub request_exit: bool,
 }
@@ -83,6 +85,11 @@ pub fn encode_tooltip_utf16(text: &str) -> [u16; TOOLTIP_BUFFER_LEN] {
 pub fn route_tray_event(state: &mut UiState, event: TrayEvent) -> TrayDispatch {
     match event {
         TrayEvent::ShowWindow => TrayDispatch { reveal_window: true, ..Default::default() },
+        TrayEvent::ShowFromTrayClick => TrayDispatch {
+            reveal_window: true,
+            from_tray_click: true,
+            ..Default::default()
+        },
         TrayEvent::HideWindow => TrayDispatch { hide_window: true, ..Default::default() },
         TrayEvent::Exit => TrayDispatch { request_exit: true, ..Default::default() },
         TrayEvent::SetFanAuto => route_fan_write(state, UiAction::ApplyFanAuto),
@@ -93,13 +100,13 @@ pub fn route_tray_event(state: &mut UiState, event: TrayEvent) -> TrayDispatch {
 fn route_fan_write(state: &mut UiState, action: UiAction) -> TrayDispatch {
     if !state.is_safe_mode() && !state.elevated {
         state.feedback = Some(ActionFeedback::err("error.access_denied", None, FeedbackOrigin::Elevation));
-        state.set_tab(NavTab::Thermal);
+        state.set_tab(NavTab::Main);
         return TrayDispatch { reveal_window: true, ..Default::default() };
     }
     match state.try_translate_write(&action) {
         Some(cmd) => TrayDispatch { worker_cmd: Some(cmd), ..Default::default() },
         None => {
-            state.set_tab(NavTab::Thermal);
+            state.set_tab(NavTab::Main);
             TrayDispatch { reveal_window: true, ..Default::default() }
         }
     }

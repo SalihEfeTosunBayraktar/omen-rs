@@ -80,6 +80,24 @@ fn tray_icon_rgba_and_hicon_lifecycle_succeed() {
     let (pixels, _) = rgba.as_chunks::<4>();
     assert!(pixels.iter().any(|px| px[3] == 255));
     assert!(pixels.iter().any(|px| px[3] == 0));
+    // Tüm görünür pikseller düz beyaz, saydam pikseller sıfır olmalı / Flat pure white on transparent
+    assert!(pixels.iter().all(|px| {
+        if px[3] == 0 {
+            *px == [0, 0, 0, 0]
+        } else {
+            px[0] == 255 && px[1] == 255 && px[2] == 255
+        }
+    }));
+    let at = |x: u32, y: u32| -> [u8; 4] { pixels[(y * width + x) as usize] };
+    // Köşeler tamamen saydam olmalı / Corners must be 100% transparent
+    assert_eq!(at(0, 0), [0, 0, 0, 0]);
+    assert_eq!(at(width - 1, 0), [0, 0, 0, 0]);
+    assert_eq!(at(0, height - 1), [0, 0, 0, 0]);
+    assert_eq!(at(width - 1, height - 1), [0, 0, 0, 0]);
+    // Elmas kenarı ve V ucu tam opak beyaz, V içi boşluk saydam olmalı / Diamond + V opaque, hollow inside
+    assert_eq!(at(width / 2, (height as f32 * 0.08) as u32), [255, 255, 255, 255]);
+    assert_eq!(at(width / 2, (height as f32 * 0.66) as u32), [255, 255, 255, 255]);
+    assert_eq!(at(width / 2, (height as f32 * 0.40) as u32)[3], 0);
 
     #[cfg(windows)]
     {
@@ -165,7 +183,7 @@ fn tray_routing_respects_safe_mode_elevation_and_ogh_confirm() {
     state.bundle.user_settings.safe_mode = true;
     let blocked = route_tray_event(&mut state, TrayEvent::SetMaxFan);
     assert!(blocked.worker_cmd.is_none() && blocked.reveal_window);
-    assert_eq!(state.active_tab, NavTab::Thermal);
+    assert_eq!(state.active_tab, NavTab::Main);
     assert_eq!(state.feedback.as_ref().map(|f| f.message_key.as_str()), Some("error.safe_mode_blocked"));
 
     // Yönetici yetkisi yokken engellenmeli / Non-admin blocks and reveals UI

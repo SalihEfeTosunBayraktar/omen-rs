@@ -1,34 +1,36 @@
-// Yerel egui/eframe masaüstü arayüz katmanı / Native egui/eframe desktop UI layer
+// Yerel egui/eframe tepsi açılır penceresi arayüz katmanı / Native egui/eframe tray flyout UI layer
 pub mod actions;
 pub mod app;
 pub mod app_actions;
 pub mod autostart_state;
-pub mod chart_widget;
-pub mod coexistence_table;
-pub mod coexistence_view;
 pub mod color_utils;
 pub mod curve_canvas;
-pub mod curve_editor;
 pub mod curve_painter;
-pub mod dashboard_panels;
-pub mod dashboard_view;
+pub mod flyout_curve;
+pub mod flyout_curve_grid;
+pub mod flyout_dismiss;
+pub mod flyout_footer;
+pub mod flyout_geometry;
+pub mod flyout_header;
+pub mod flyout_main;
+pub mod flyout_manual;
+pub mod flyout_ogh;
+pub mod flyout_settings;
+pub(crate) mod flyout_shell;
+pub mod flyout_telemetry;
+pub mod flyout_win32;
 pub mod guard_banner;
-pub mod header;
 pub mod ico_encoder;
 pub mod icons;
 pub mod profile_bar;
 pub mod profile_state;
 pub mod screenshot;
 pub mod settings_state;
-pub mod settings_view;
-pub mod sidebar;
 pub mod state;
 pub mod theme_bridge;
 pub mod theme_picker;
 pub mod thermal_banners;
-pub mod thermal_controls;
-pub mod thermal_extras;
-pub mod thermal_view;
+pub mod toggle_widget;
 pub mod tray;
 pub mod tray_bridge;
 pub mod tray_icon;
@@ -44,7 +46,6 @@ pub(crate) mod tray_win32_notify;
 pub mod tray_win32_wake;
 pub mod widgets;
 pub mod win32_res;
-pub mod window_chrome;
 pub mod window_icon;
 pub mod worker;
 pub mod worker_coexistence;
@@ -61,18 +62,21 @@ use std::sync::Arc;
 use egui::{FontData, FontDefinitions, FontFamily, ViewportBuilder};
 
 use crate::config::ConfigBundle;
-use crate::ui::actions::NavTab;
+use crate::model::hardware::FanMode;
+use crate::ui::actions::{NavTab, ScreenshotPreviewMode};
 use crate::ui::app::OmenApp;
+pub use crate::ui::flyout_geometry::target_flyout_size;
 use crate::ui::window_icon::build_window_icon;
 
 const SYSTEM_SANS_FONT_KEY: &str = "windows_segoe_ui";
 const SYSTEM_MONO_FONT_KEY: &str = "windows_consolas";
 
-// Masaüstü pencere başlatma seçenekleri / Desktop GUI launch options
+// Masaüstü açılır pencere başlatma seçenekleri / Desktop flyout launch options
 #[derive(Debug, Default, Clone)]
 pub struct LaunchOptions {
     pub screenshot_path: Option<PathBuf>,
     pub initial_tab: Option<NavTab>,
+    pub screenshot_preview: Option<ScreenshotPreviewMode>,
     pub start_minimized: bool,
 }
 
@@ -103,27 +107,10 @@ pub fn should_start_hidden(
     start_minimized && !screenshot_mode && tray_registered
 }
 
-// Masaüstü arayüz penceresini başlatır / Launches the native eframe desktop window
+// Masaüstü arayüz penceresini başlatır / Launches the native eframe tray flyout window
 pub fn launch_gui(bundle: ConfigBundle, launch: LaunchOptions) -> Result<(), eframe::Error> {
-    let layout = &bundle.theme.layout;
-    let title = bundle
-        .i18n
-        .text(&bundle.user_settings.language, "app.title")
-        .to_string();
-    let icon = build_window_icon(&bundle.theme);
-    let start_hidden = launch.start_minimized && launch.screenshot_path.is_none();
-    let mut viewport = ViewportBuilder::default()
-        .with_decorations(false)
-        .with_resizable(true)
-        .with_title(title)
-        .with_icon(Arc::new(icon))
-        .with_inner_size([layout.window_width, layout.window_height])
-        .with_min_inner_size([layout.min_window_width, layout.min_window_height]);
-    if start_hidden {
-        viewport = viewport.with_visible(false);
-    }
     let options = eframe::NativeOptions {
-        viewport,
+        viewport: build_viewport(&bundle, &launch),
         vsync: true,
         multisampling: 0,
         depth_buffer: 0,
@@ -141,6 +128,36 @@ pub fn launch_gui(bundle: ConfigBundle, launch: LaunchOptions) -> Result<(), efr
             Ok(Box::new(OmenApp::new(bundle, &cc.egui_ctx, launch)))
         }),
     )
+}
+
+fn build_viewport(bundle: &ConfigBundle, launch: &LaunchOptions) -> ViewportBuilder {
+    let layout = &bundle.theme.layout;
+    let title = bundle
+        .i18n
+        .text(&bundle.user_settings.language, "app.title")
+        .to_string();
+    let icon = build_window_icon(&bundle.theme);
+    let screenshot_mode = launch.screenshot_path.is_some();
+    let start_hidden = launch.start_minimized && !screenshot_mode;
+    let init_tab = launch.initial_tab.unwrap_or(NavTab::Main);
+    let init_mode = launch
+        .screenshot_preview
+        .filter(|_| screenshot_mode)
+        .map_or(FanMode::Auto, ScreenshotPreviewMode::to_fan_mode);
+    let (init_w, init_h) = target_flyout_size(init_tab, init_mode, false, layout);
+    let mut viewport = ViewportBuilder::default()
+        .with_decorations(false)
+        .with_resizable(false)
+        .with_title(title)
+        .with_icon(Arc::new(icon))
+        .with_inner_size([init_w, init_h]);
+    if !screenshot_mode {
+        viewport = viewport.with_always_on_top().with_taskbar(false);
+    }
+    if start_hidden {
+        viewport = viewport.with_visible(false);
+    }
+    viewport
 }
 
 // Sistem yazı tipleri yüklenince gömülü yedek yazı tiplerini atlayarak bellek tasarrufu sağlar / Minimal font init
@@ -162,7 +179,11 @@ fn install_system_fonts(ctx: &egui::Context, bundle: &ConfigBundle) {
         changed = true;
     } else if changed {
         // Consolas eksikse sabit genişlikli metinleri Segoe UI'a yönlendir / Fallback mono to Segoe UI
-        fonts.families.entry(FontFamily::Monospace).or_default().insert(0, SYSTEM_SANS_FONT_KEY.to_string());
+        fonts
+            .families
+            .entry(FontFamily::Monospace)
+            .or_default()
+            .insert(0, SYSTEM_SANS_FONT_KEY.to_string());
     }
     if changed {
         ctx.set_fonts(fonts);
@@ -170,6 +191,12 @@ fn install_system_fonts(ctx: &egui::Context, bundle: &ConfigBundle) {
 }
 
 fn register_font(fonts: &mut FontDefinitions, key: &str, family: FontFamily, bytes: Vec<u8>) {
-    fonts.font_data.insert(key.to_string(), Arc::new(FontData::from_owned(bytes)));
-    fonts.families.entry(family).or_default().insert(0, key.to_string());
+    fonts
+        .font_data
+        .insert(key.to_string(), Arc::new(FontData::from_owned(bytes)));
+    fonts
+        .families
+        .entry(family)
+        .or_default()
+        .insert(0, key.to_string());
 }

@@ -11,6 +11,7 @@ use crate::ui::state::{err_feedback, ok_feedback_with_detail, UiState};
 // Kayıtlı fan profili çubuğu satır içi form durumu / Inline input state for saved profile bar
 #[derive(Debug, Default, Clone)]
 pub struct ProfileBarState {
+    pub creating: bool,
     pub new_name: String,
     pub renaming_id: Option<String>,
     pub rename_input: String,
@@ -116,6 +117,7 @@ impl UiState {
             self.fan_curve = prev_curve;
             return Err(err);
         }
+        self.profile_ui.creating = false;
         self.profile_ui.new_name.clear();
         self.profile_ui.cancel_rename();
         Ok(created)

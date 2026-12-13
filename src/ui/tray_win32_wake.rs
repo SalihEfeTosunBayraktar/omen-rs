@@ -11,9 +11,10 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumThreadWindows, GetClassNameW, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
     GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow,
-    SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, HWND_TOP, SHOW_WINDOW_CMD,
-    SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNA, SW_SHOWNOACTIVATE, WS_EX_TOOLWINDOW,
+    SetWindowPos, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, GW_OWNER, HWND_TOP, HWND_TOPMOST,
+    SHOW_WINDOW_CMD, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNA, SW_SHOWNOACTIVATE,
+    WS_EX_TOOLWINDOW,
 };
 
 const TITLE_BUF_LEN: usize = 256;
@@ -113,7 +114,8 @@ unsafe fn refresh_window_surface(hwnd: HWND, bring_to_front: bool, show_window: 
     if !same_thread {
         swp |= SWP_ASYNCWINDOWPOS;
     }
-    let _ = SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, swp);
+    let z_order = if bring_to_front { HWND_TOPMOST } else { HWND_TOP };
+    let _ = SetWindowPos(hwnd, z_order, 0, 0, 0, 0, swp);
     let mut rdw = RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN;
     if same_thread {
         rdw |= RDW_UPDATENOW;
@@ -165,7 +167,7 @@ unsafe fn inspect_thread_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
         return BOOL(0);
     }
     let ctx = &mut *(lparam.0 as *mut EnumMainWindowCtx<'_>);
-    if has_owner(hwnd) || is_tool_window(hwnd) {
+    if has_owner(hwnd) {
         return BOOL(1);
     }
     let title = read_window_text(hwnd);
@@ -173,7 +175,7 @@ unsafe fn inspect_thread_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
         ctx.exact_match = hwnd.0 as isize;
         return BOOL(0);
     }
-    if ctx.fallback_match == 0 && is_eligible_fallback_window(hwnd) {
+    if !is_tool_window(hwnd) && ctx.fallback_match == 0 && is_eligible_fallback_window(hwnd) {
         ctx.fallback_match = hwnd.0 as isize;
     }
     BOOL(1)

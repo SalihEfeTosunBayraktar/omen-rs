@@ -1,10 +1,10 @@
 use crate::config::{ConfigBundle, UserSettings};
 use crate::model::fan_curve::FanCurveConfig;
 use crate::model::hardware::{FanMode, SavedFanMode, ThermalProfile};
-use crate::model::telemetry::{MonitorSnapshot, TelemetrySample};
+use crate::model::telemetry::MonitorSnapshot;
 use crate::model::watchdog::ThermalGuardStatus;
 use crate::service::curve_evaluator::select_sensor_temp;
-pub use crate::ui::actions::{translate_write_action, NavTab, UiAction};
+pub use crate::ui::actions::{translate_write_action, NavTab, ScreenshotPreviewMode, UiAction};
 pub use crate::ui::profile_state::ProfileBarState;
 pub use crate::ui::worker::{
     feedback_from_service_error, is_feedback_resolved, measure_self_ram_mb, ActionFeedback,
@@ -16,13 +16,13 @@ pub struct UiState {
     pub bundle: ConfigBundle,
     pub active_tab: NavTab,
     pub snapshot: Option<MonitorSnapshot>,
-    pub history: Vec<TelemetrySample>,
     pub self_ram_mb: f64,
     pub elevated: bool,
     pub active_fan_mode: FanMode,
     pub selected_profile: ThermalProfile,
     pub manual_cpu_level: u8,
     pub manual_gpu_level: u8,
+    pub link_manual_fans: bool,
     pub fan_curve: FanCurveConfig,
     pub dragging_curve_point: Option<usize>,
     pub profile_ui: ProfileBarState,
@@ -32,6 +32,7 @@ pub struct UiState {
     pub settings_feedback: Option<ActionFeedback>,
     pub theme_dirty: bool,
     pub screenshot_mode: bool,
+    pub screenshot_preview_override: Option<FanMode>,
 }
 
 impl UiState {
@@ -49,15 +50,15 @@ impl UiState {
         let fan_curve = bundle.user_settings.fan_curve.clone();
         Self {
             bundle,
-            active_tab: NavTab::Dashboard,
+            active_tab: NavTab::Main,
             snapshot: None,
-            history: Vec::new(),
             self_ram_mb: 0.0,
             elevated: false,
             active_fan_mode: FanMode::Auto,
             selected_profile,
             manual_cpu_level,
             manual_gpu_level,
+            link_manual_fans: true,
             fan_curve,
             dragging_curve_point: None,
             profile_ui: ProfileBarState::default(),
@@ -67,6 +68,7 @@ impl UiState {
             settings_feedback: None,
             theme_dirty: true,
             screenshot_mode: false,
+            screenshot_preview_override: None,
         }
     }
 
@@ -88,6 +90,15 @@ impl UiState {
 
     pub fn has_ogh_conflict(&self) -> bool {
         self.snapshot.as_ref().is_some_and(|s| s.coexistence.conflict_detected)
+    }
+
+    // Ana görünümde koşullu uyarı veya geri bildirim şeridi görünürlüğünü bildirir / Checks active banner
+    pub fn has_main_banner(&self) -> bool {
+        let guard_triggered = self.snapshot.as_ref().is_some_and(|s| {
+            matches!(s.thermal_guard_status, ThermalGuardStatus::Triggered { .. })
+        });
+        let non_admin = self.snapshot.is_some() && !self.elevated;
+        guard_triggered || non_admin || self.pending_ogh_action.is_some() || self.feedback.is_some()
     }
 
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
@@ -155,8 +166,9 @@ impl UiState {
             WorkerEvent::Snapshot(snap) => {
                 self.elevated = snap.elevated;
                 self.self_ram_mb = snap.self_ram_mb;
-                self.active_fan_mode = snap.active_fan_mode;
-                self.history = snap.history;
+                self.active_fan_mode = self
+                    .screenshot_preview_override
+                    .unwrap_or(snap.active_fan_mode);
                 if !snap.monitor.coexistence.conflict_detected {
                     self.pending_ogh_action = None;
                 }

@@ -57,8 +57,41 @@ impl TrayBridge {
         Self { handle, tooltip_updater, visibility }
     }
 
-    pub fn ensure_main_hwnd(&self, state: &UiState) {
-        self.visibility.ensure_main_hwnd(state);
+    pub fn ensure_main_hwnd(&mut self, state: &UiState, ctx: &egui::Context) {
+        self.visibility.ensure_main_hwnd(state, ctx);
+    }
+
+    pub fn sync_border_color(&self, state: &UiState) {
+        self.visibility.sync_border_color(state);
+    }
+
+    pub fn reposition_flyout(&self, ctx: &egui::Context, logical_w: f32, logical_h: f32) {
+        self.visibility.reposition_flyout(ctx, logical_w, logical_h);
+    }
+
+    pub fn request_exit(&mut self, ctx: &egui::Context, worker: &WorkerHandle) {
+        self.visibility.request_exit(ctx, worker);
+    }
+
+    pub fn hide_to_tray(&mut self, ctx: &egui::Context, worker: &WorkerHandle) {
+        if self.is_icon_registered() {
+            self.visibility.hide_window(ctx, worker);
+        }
+    }
+
+    // Odak kaybında açılır pencereyi tepsiye gizler / Auto-hides flyout when focus leaves
+    pub fn handle_flyout_auto_hide(
+        &mut self,
+        ctx: &egui::Context,
+        worker: &WorkerHandle,
+        screenshot_mode: bool,
+    ) {
+        self.visibility.handle_flyout_auto_hide(
+            ctx,
+            worker,
+            self.is_icon_registered(),
+            screenshot_mode,
+        );
     }
 
     pub fn main_hwnd(&self) -> isize {
@@ -163,7 +196,8 @@ impl TrayBridge {
             worker.send(cmd);
         }
         if dispatch.reveal_window {
-            self.visibility.show_window(ctx, worker);
+            self.visibility
+                .show_window(ctx, worker, dispatch.from_tray_click);
         } else if dispatch.hide_window {
             self.visibility.hide_window(ctx, worker);
         }

@@ -3,15 +3,12 @@ use std::fs;
 use std::path::PathBuf;
 
 use omen_rs::config::{ConfigBundle, ConfigLoader, ThemeConfig};
-use omen_rs::ui::dashboard_view::{kpi_grid_columns, short_cpu_brand, short_gpu_name};
-use omen_rs::ui::header::is_narrow_header;
 use omen_rs::ui::icons::ALL_ICONS;
-use omen_rs::ui::sidebar::{sidebar_tab_label, SELECTED_BG_ALPHA};
-use omen_rs::ui::state::{NavTab, UiState};
 use omen_rs::ui::theme_bridge::{
-    blend_over, contrast_ratio, with_alpha, ThemeBridge, ALPHA_PILL_BG,
+    blend_over, contrast_ratio, with_alpha, ThemeBridge, ALPHA_PILL_BG, DANGER_HOVER_BG_ALPHA,
+    SELECTED_BG_ALPHA,
 };
-use omen_rs::ui::window_chrome::CLOSE_HOVER_BG_ALPHA;
+use omen_rs::ui::widgets::{toggle_thumb_color, toggle_track_color};
 use omen_rs::ui::window_icon::build_window_icon;
 
 const MIN_WCAG_AA_CONTRAST: f64 = 4.5;
@@ -34,10 +31,12 @@ fn contains_emoji(text: &str) -> bool {
 }
 
 #[test]
-fn svg_icons_have_accessibility_metadata_and_no_emojis() {
+fn svg_icons_have_accessibility_metadata_no_emojis_and_no_orphans() {
     let bundle = load_bundle();
     let icons_dir = manifest_dir().join("assets").join("icons");
+    let mut registered = BTreeSet::new();
     for &icon in ALL_ICONS {
+        registered.insert(icon.file_name().to_string());
         let path = icons_dir.join(icon.file_name());
         assert!(path.is_file(), "missing icon file: {}", path.display());
         let on_disk = fs::read_to_string(&path).expect("icon should read as utf-8");
@@ -55,6 +54,13 @@ fn svg_icons_have_accessibility_metadata_and_no_emojis() {
             assert_ne!(bundle.i18n.text("en", key), key, "missing en key {key}");
         }
     }
+    let on_disk_files: BTreeSet<String> = fs::read_dir(&icons_dir)
+        .expect("icons dir should read")
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|name| name.ends_with(".svg"))
+        .collect();
+    assert_eq!(on_disk_files, registered, "orphan or missing SVG files in assets/icons/");
 }
 
 #[test]
@@ -102,11 +108,25 @@ fn assert_theme_contrast_matrix(theme: &ThemeConfig, theme_name: &str) {
     );
     assert_contrast(theme_name, "strong_text_card", visuals.strong_text_color(), p.card);
     assert_contrast(theme_name, "strong_text_surface", visuals.strong_text_color(), p.surface);
-    let sidebar_sel_bg = blend_over(with_alpha(p.primary, SELECTED_BG_ALPHA), p.surface);
-    assert_contrast(theme_name, "sidebar_selected", p.primary, sidebar_sel_bg);
-    let close_hover_bg = blend_over(with_alpha(p.danger, CLOSE_HOVER_BG_ALPHA), p.surface);
-    assert_contrast(theme_name, "win_close_hover_icon", p.danger, close_hover_bg);
-    assert_contrast(theme_name, "win_close_hover_text", p.text_primary, close_hover_bg);
+    let seg_sel_bg = blend_over(with_alpha(p.primary, SELECTED_BG_ALPHA), p.surface);
+    assert_contrast(theme_name, "segment_selected", p.primary, seg_sel_bg);
+    let danger_hover_bg = blend_over(with_alpha(p.danger, DANGER_HOVER_BG_ALPHA), p.surface);
+    assert_contrast(theme_name, "exit_hover_icon", p.danger, danger_hover_bg);
+    assert_contrast(theme_name, "exit_hover_text", p.text_primary, danger_hover_bg);
+
+    // Anahtar düğme/yol kontrastı (açık ve kapalı durum) / Toggle switch thumb vs track contrast
+    assert_contrast(
+        theme_name,
+        "toggle_checked",
+        toggle_thumb_color(&bridge, true),
+        toggle_track_color(&bridge, true),
+    );
+    assert_contrast(
+        theme_name,
+        "toggle_unchecked",
+        toggle_thumb_color(&bridge, false),
+        toggle_track_color(&bridge, false),
+    );
 }
 
 fn assert_semantic_contrasts(theme_name: &str, p: &omen_rs::ui::theme_bridge::ResolvedPalette) {
@@ -154,26 +174,20 @@ fn i18n_catalog_has_full_tr_en_parity_and_no_emojis() {
         assert!(!value.trim().is_empty(), "empty en value for {key}");
         assert!(!contains_emoji(value), "emoji in en value for {key}");
     }
-    // Kaldırılan gereksiz eğri/profil/başlık/altbaşlık anahtarları ölü bırakılmamalı / Removed keys stay absent
     for removed in [
-        "curve.save_button",
-        "curve.apply_button",
-        "profile.update_button",
-        "a11y.profile_update",
-        "app.subtitle",
-        "nav.power",
-        "cli.ui_pending",
-        "state.empty",
-        "header.ogh_ram",
-        "header.admin_badge",
-        "header.standard_badge",
-        "safe_mode.locked_short",
-        "safe_mode.unlocked_short",
-        "a11y.refresh_button",
-        "dashboard.subtitle",
-        "thermal.subtitle",
-        "coexistence.subtitle",
-        "settings.subtitle",
+        "nav.dashboard",
+        "nav.fans",
+        "nav.settings",
+        "dashboard.title",
+        "dashboard.temp_chart",
+        "dashboard.util_chart",
+        "thermal.fan_apply",
+        "settings.save",
+        "settings.shortcuts_hint",
+        "a11y.win_minimize",
+        "a11y.win_maximize",
+        "a11y.win_restore",
+        "a11y.win_close",
     ] {
         assert!(!tr.contains_key(removed), "dead TR key still present: {removed}");
         assert!(!en.contains_key(removed), "dead EN key still present: {removed}");
@@ -183,92 +197,16 @@ fn i18n_catalog_has_full_tr_en_parity_and_no_emojis() {
 }
 
 #[test]
-fn dashboard_kpi_grid_uses_four_columns_on_desktop_and_scales_down_cleanly() {
-    let bundle = load_bundle();
-    let layout = &bundle.theme.layout;
-    let margin_x = bundle.theme.spacing.lg * 2.0;
-
-    // Varsayılan 1120px pencerede kenar çubuğu sonrası ~864px içerik alanı 4 sütun / 4 cols on desktop
-    let default_desktop_content = layout.window_width - layout.sidebar_width - margin_x;
-    assert_eq!(kpi_grid_columns(default_desktop_content, layout), 4);
-    assert_eq!(kpi_grid_columns(876.0, layout), 4);
-    assert_eq!(kpi_grid_columns(layout.desktop_grid_breakpoint, layout), 4);
-
-    // Tablet genişlikleri 2x2 ızgaraya düşer / Tablet widths fall back cleanly to 2x2
-    let compact_desktop_with_sidebar = layout.wide_breakpoint - layout.sidebar_width - margin_x;
-    assert_eq!(kpi_grid_columns(compact_desktop_with_sidebar, layout), 2);
-    assert_eq!(kpi_grid_columns(600.0, layout), 2);
-    assert_eq!(kpi_grid_columns(layout.tablet_grid_breakpoint, layout), 2);
-
-    // 480px dar pencerede içerik alanı 1x4 tek sütun / Narrow 480px mobile window falls back to 1x4
-    let min_mobile_content = layout.min_window_width - margin_x;
-    assert_eq!(kpi_grid_columns(min_mobile_content, layout), 1);
-    assert_eq!(kpi_grid_columns(320.0, layout), 1);
-}
-
-#[test]
-fn compact_header_breakpoint_triggers_narrow_layout_for_small_windows() {
-    let bundle = load_bundle();
-    let layout = &bundle.theme.layout;
-    assert!(is_narrow_header(480.0, layout));
-    assert!(is_narrow_header(599.0, layout));
-    assert!(!is_narrow_header(600.0, layout));
-    assert!(!is_narrow_header(1120.0, layout));
-}
-
-#[test]
-fn dashboard_hardware_label_normalizers_handle_happy_path_and_edge_cases() {
-    assert_eq!(
-        short_cpu_brand("AMD Ryzen 7 8845HS w/ Radeon 780M Graphics"),
-        "AMD Ryzen 7 8845HS"
-    );
-    assert_eq!(
-        short_cpu_brand("AMD Ryzen 5 7640HS with Radeon 760M"),
-        "AMD Ryzen 5 7640HS"
-    );
-    assert_eq!(short_cpu_brand("  Intel Core i7-13700H  "), "Intel Core i7-13700H");
-    assert_eq!(short_cpu_brand(""), "");
-    let long_cpu = "Extremely Long Custom Workstation Processor Name Series 9999X Extreme Edition";
-    assert_eq!(short_cpu_brand(long_cpu), long_cpu);
-
-    assert_eq!(short_gpu_name("NVIDIA GeForce RTX 4070 Laptop GPU"), "RTX 4070");
-    assert_eq!(short_gpu_name("AMD Radeon RX 7700S Graphics"), "RX 7700S");
-    assert_eq!(short_gpu_name("Intel Arc A370M"), "Intel Arc A370M");
-    assert_eq!(short_gpu_name(""), "");
-    let long_gpu = "Custom Discrete Accelerator Card Model 9000 Ultra Pro Max Edition";
-    assert_eq!(short_gpu_name(long_gpu), long_gpu);
-}
-
-#[test]
-fn theme_layout_validation_rejects_invalid_breakpoints() {
+fn theme_layout_validation_rejects_invalid_flyout_tokens() {
     let mut bundle = load_bundle();
-    bundle.theme.layout.compact_header_breakpoint = 0.0;
+    bundle.theme.layout.flyout_header_height = 0.0;
     assert!(bundle.theme.validate().is_err());
 
     let mut bundle = load_bundle();
-    bundle.theme.layout.tablet_grid_breakpoint = 0.0;
+    bundle.theme.layout.flyout_banner_extra_px = 0.0;
     assert!(bundle.theme.validate().is_err());
 
     let mut bundle = load_bundle();
-    bundle.theme.layout.desktop_grid_breakpoint = bundle.theme.layout.tablet_grid_breakpoint;
+    bundle.theme.layout.curve_canvas_height = 0.0;
     assert!(bundle.theme.validate().is_err());
-}
-
-#[test]
-fn sidebar_tab_labels_render_clean_localized_names_without_shortcut_numbers() {
-    let mut state = UiState::new(load_bundle());
-    state.set_language("tr");
-    let tr_labels: Vec<String> =
-        NavTab::ALL.iter().map(|&tab| sidebar_tab_label(&state, tab).to_string()).collect();
-    assert_eq!(tr_labels, vec!["Genel Bakış", "Fan ve Termal", "Ayarlar"]);
-
-    state.set_language("en");
-    let en_labels: Vec<String> =
-        NavTab::ALL.iter().map(|&tab| sidebar_tab_label(&state, tab).to_string()).collect();
-    assert_eq!(en_labels, vec!["Overview", "Fans & Thermal", "Settings"]);
-
-    for label in tr_labels.into_iter().chain(en_labels) {
-        assert!(!label.chars().any(|c| c.is_ascii_digit()), "unexpected digit in sidebar label: {label}");
-        assert!(!label.contains('(') && !label.contains(')'), "unexpected parens in sidebar label: {label}");
-    }
 }

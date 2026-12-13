@@ -16,6 +16,25 @@ impl UiState {
         self.persist_settings("settings.saved").map(|_| ())
     }
 
+    // OGH çakışma onayı tercihini hemen kaydeder / Persists OGH override confirmation toggle immediately
+    pub fn set_confirm_ogh_override(&mut self, enabled: bool) -> Result<(), String> {
+        self.bundle.user_settings.confirm_ogh_override = enabled;
+        self.draft_settings.confirm_ogh_override = enabled;
+        if !enabled {
+            self.pending_ogh_action = None;
+        }
+        self.persist_settings("settings.saved").map(|_| ())
+    }
+
+    // Yenileme aralığını sınırlandırıp hemen kaydeder / Clamps and persists refresh interval immediately
+    pub fn set_refresh_interval(&mut self, refresh_ms: u64) -> Result<u64, String> {
+        let polling = &self.bundle.app.polling;
+        let clamped = refresh_ms.clamp(polling.min_refresh_ms, polling.max_refresh_ms);
+        self.bundle.user_settings.refresh_ms = clamped;
+        self.draft_settings.refresh_ms = clamped;
+        self.persist_settings("settings.saved")
+    }
+
     // Uygulanan termal profil veya fan modunu user_settings.toml'a kalıcı yazar / Persists applied mode
     pub fn persist_applied_command(&mut self, cmd: &WorkerCommand) {
         let changed = match cmd {
@@ -91,6 +110,7 @@ impl UiState {
         let min_level = self.bundle.app.fan_safety.fallback_min_level;
         self.manual_cpu_level = min_level;
         self.manual_gpu_level = min_level;
+        self.link_manual_fans = true;
         self.bundle.user_settings = self.draft_settings.clone();
         self.profile_ui = ProfileBarState::default();
         self.theme_dirty = true;

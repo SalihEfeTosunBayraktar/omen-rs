@@ -21,25 +21,26 @@ HP OMEN Gaming Hub (OGH) routinely consumes **300–438 MB of RAM** across Elect
 
 ## Screenshots
 
-### Dashboard (OMEN Crimson Dark & Daylight Light)
+### Windows 11 Tray Flyout (OMEN Crimson Dark & Daylight Light)
 
-| OMEN Crimson (Dark) | Daylight (Light) |
+| Main Flyout — Auto (Dark) | Main Flyout — Auto (Light) | Manual Linked Sliders |
+| :---: | :---: | :---: |
+| ![omen-rs Flyout Main Dark](docs/screenshots/flyout-main.png) | ![omen-rs Flyout Main Light](docs/screenshots/flyout-light.png) | ![omen-rs Flyout Manual](docs/screenshots/flyout-manual.png) |
+
+### Interactive Fan Curve Editor & In-Flyout Settings
+
+| Custom Fan Curve | In-Flyout Settings & OGH Coexistence |
 | :---: | :---: |
-| ![omen-rs Dashboard Dark](docs/screenshots/dashboard.png) | ![omen-rs Dashboard Light](docs/screenshots/dashboard-light.png) |
+| ![omen-rs Flyout Curve](docs/screenshots/flyout-curve.png) | ![omen-rs Flyout Settings](docs/screenshots/flyout-settings.png) |
 
-### Thermal & Fan Control / Settings & OGH Coexistence
-
-| Thermal & Fan Control | Settings & OGH Coexistence |
-| :---: | :---: |
-| ![omen-rs Thermal Control](docs/screenshots/thermal.png) | ![omen-rs Settings](docs/screenshots/settings.png) |
-
-> *Memory note:* When the OpenGL window first opens (as captured above in `settings.png` right after startup, before the automatic working-set trim runs), GPU driver and UI surface buffers temporarily allocate higher working-set RAM. Once settled or minimized to the system tray, GPU repaints pause and Windows working-set trimming brings `omen-rs` down to **~10–15 MB**.
+> *Memory note:* When the OpenGL flyout first opens (as captured in `flyout-settings.png` right after startup, before the automatic working-set trim runs), GPU driver and UI surface buffers temporarily allocate higher working-set RAM. Once dismissed to the system tray (by clicking outside or pressing `Esc`), GPU repaints pause completely and Windows working-set trimming brings `omen-rs` down to **~10–15 MB**.
 
 ---
 
 ## Key Features
 
-- **Ultra-Lightweight Native Desktop App**: Built in pure Rust with `egui`/`eframe` (~10–15 MB working set RAM in tray / after working-set trim, zero Electron or WebView2 runtime). Minimizing to the Win32 system tray pauses GPU repaints and trims the process working set.
+- **Native Windows 11 Tray Flyout UI**: Compact 404 px frameless flyout anchored bottom-right above the taskbar (`DWMWA_WINDOW_CORNER_PREFERENCE` + `WS_EX_TOOLWINDOW`), dynamically resizing to the active mode (`Auto`, `Manual`, `Curve`, `Max`, `Settings`), auto-hiding on outside click or `Esc`, and idling at **~10–15 MB** working set RAM in the tray (zero Electron or WebView2 runtime).
+- **Compact Live Telemetry & Linked Manual Sliders**: At-a-glance CPU, GPU, RAM, and Fan RPM strip, 4-mode segmented selector, linked/independent CPU & GPU manual fan sliders with instant commit, and a quick bottom footer for keyboard backlight and battery/AC status.
 - **Direct HP WMI BIOS Control (`root\WMI:hpqBIntM`)**: Native Windows COM integration tailored for **HP Victus 16-s1xxx (`8C9C`)**, dynamically detecting Thermal Policy V0/V1 (`0x28[3]`) and hardware fan table bounds (`0x2F`) at runtime.
 - **Zero-Fan-Drop Safety Architecture**:
   - **45 s EC Keep-Alive Watchdog**: Refreshes the HP Embedded Controller's 120 s countdown timer while in Manual, Custom Curve, or Max Fan modes—and stays strictly silent in BIOS Auto mode.
@@ -122,11 +123,11 @@ User preferences (`config/user_settings.toml`) are created automatically on firs
 | *(no flags)* | Launch the desktop GUI (respects `start_minimized` setting) |
 | `--probe` | Print a read-only hardware, WMI BIOS, telemetry, and OGH coexistence diagnostic report |
 | `--minimized` | Launch minimized directly into the Windows system tray |
-| `--show` | Force the main window visible on launch (overrides `start_minimized`) |
+| `--show` | Force the tray flyout visible on launch (overrides `start_minimized`) |
 | `--lang <tr\|en>` | Override UI / probe language (`tr` or `en`) |
 | `--theme <id>` | Override theme (`omen_crimson`, `victus_midnight`, `cyber_violet`, `emerald_stealth`, `daylight_light`) |
-| `--tab <name>` | Open directly on `dashboard`, `thermal`, or `settings` |
-| `--screenshot <path.png>` | Render live UI, save a privacy-safe PNG (hiding PC hostname), and exit |
+| `--tab <name>` | Open directly on `main`, `settings` (or `manual`/`curve` in `--screenshot` preview mode; legacy `dashboard`/`thermal`/`coexistence` aliases remain supported) |
+| `--screenshot <path.png>` | Render live flyout UI with clean defaults, save a privacy-safe PNG, and exit |
 | `--apply-boot-safe` | Restore safe BIOS Auto fan control and exit (used by `OmenRS_BootSafe` task) |
 | `--help` | Print localized CLI usage help |
 

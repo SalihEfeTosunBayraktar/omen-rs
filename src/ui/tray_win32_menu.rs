@@ -172,7 +172,7 @@ unsafe fn handle_tray_left_click(hwnd: HWND) {
             return;
         }
         state.last_toggle.set(Some(now));
-        prepare_tray_event(state, MenuSelection::ToggleWindow)
+        prepare_tray_event(state, MenuSelection::TrayLeftClick)
     };
     apply_wake_and_repaint(pending.0, pending.1, pending.2);
 }
@@ -214,6 +214,8 @@ fn prepare_tray_event(
     let (event, wake_mode) = match (sel, hidden) {
         (MenuSelection::ToggleWindow, true) => (TrayEvent::ShowWindow, WakeMode::ShowAndFocus),
         (MenuSelection::ToggleWindow, false) => (TrayEvent::HideWindow, WakeMode::RepaintOnly),
+        (MenuSelection::TrayLeftClick, true) => (TrayEvent::ShowFromTrayClick, WakeMode::WakeSilent),
+        (MenuSelection::TrayLeftClick, false) => (TrayEvent::HideWindow, WakeMode::RepaintOnly),
         (MenuSelection::SetFanAuto, true) => (TrayEvent::SetFanAuto, WakeMode::WakeSilent),
         (MenuSelection::SetFanAuto, false) => (TrayEvent::SetFanAuto, WakeMode::RepaintOnly),
         (MenuSelection::SetMaxFan, true) => (TrayEvent::SetMaxFan, WakeMode::WakeSilent),

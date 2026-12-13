@@ -7,6 +7,8 @@ pub use crate::ui::color_utils::{
 
 pub const ALPHA_BANNER_BG: u8 = 24;
 pub const ALPHA_PILL_BG: u8 = 22;
+pub const SELECTED_BG_ALPHA: u8 = 22;
+pub const DANGER_HOVER_BG_ALPHA: u8 = 28;
 const ALPHA_HOVER_BLEND: u8 = 24;
 const ALPHA_ACTIVE_BLEND: u8 = 44;
 const ALPHA_BORDER_SOFT: u8 = 110;
@@ -120,12 +122,13 @@ impl ThemeBridge {
 
     // Kart bileşeni için standart çerçeve / Standard elevated card frame
     pub fn card_frame(&self) -> Frame {
-        let pad = self.config.spacing.md as i8;
+        let pad_x = self.config.spacing.md as i8;
+        let pad_y = (self.config.spacing.sm + 2.0) as i8;
         Frame::new()
             .fill(self.palette.card)
             .stroke(Stroke::new(self.config.layout.stroke_width, self.palette.border))
             .corner_radius(CornerRadius::same(self.config.radii.lg as u8))
-            .inner_margin(Margin::same(pad))
+            .inner_margin(Margin::symmetric(pad_x, pad_y))
     }
 
     // Üst/yan panel yüzeyi için çerçeve / Surface panel frame for header and navigation

@@ -18,7 +18,7 @@ const DASH_LEN: f32 = 6.0;
 const DASH_GAP: f32 = 4.0;
 const Y_TICKS: [u8; 5] = [0, 25, 50, 75, 100];
 const X_STEP_C: u8 = 10;
-const LABEL_GAP: f32 = 6.0;
+const LABEL_GAP: f32 = 4.0;
 
 // Grafik çerçevesi, ızgara ve eksen etiketlerini çizer / Paints grid lines and axis ticks
 pub fn paint_grid_and_axes(
@@ -93,12 +93,7 @@ fn paint_rpm_range_label(
 ) {
     let bounds = state.fan_bounds();
     let mult = state.bundle.app.wmi.rpm_multiplier;
-    let rpm_range = format!(
-        "{}: {}–{} RPM",
-        state.text("curve.y_axis_rpm_hint"),
-        u32::from(bounds.0) * mult,
-        u32::from(bounds.1) * mult
-    );
+    let rpm_range = format!("{}–{} RPM", u32::from(bounds.0) * mult, u32::from(bounds.1) * mult);
     painter.text(
         Pos2::new(plot.rect.left() + LABEL_GAP, plot.rect.top() + LABEL_GAP),
         Align2::LEFT_TOP,
