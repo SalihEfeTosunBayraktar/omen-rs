@@ -19,6 +19,8 @@ pub enum IconId {
     Link,
     ArrowLeft,
     Power,
+    ChevronDown,
+    ChevronUp,
 }
 
 // Test ve doğrulama için tüm ikon listesi / Full icon registry for asset verification
@@ -39,6 +41,8 @@ pub const ALL_ICONS: &[IconId] = &[
     IconId::Link,
     IconId::ArrowLeft,
     IconId::Power,
+    IconId::ChevronDown,
+    IconId::ChevronUp,
 ];
 
 impl IconId {
@@ -61,6 +65,8 @@ impl IconId {
             Self::Link => "link.svg",
             Self::ArrowLeft => "arrow_left.svg",
             Self::Power => "power.svg",
+            Self::ChevronDown => "chevron_down.svg",
+            Self::ChevronUp => "chevron_up.svg",
         }
     }
 
@@ -83,6 +89,8 @@ impl IconId {
             Self::Link => "bytes://icons/link.svg",
             Self::ArrowLeft => "bytes://icons/arrow_left.svg",
             Self::Power => "bytes://icons/power.svg",
+            Self::ChevronDown => "bytes://icons/chevron_down.svg",
+            Self::ChevronUp => "bytes://icons/chevron_up.svg",
         }
     }
 
@@ -105,6 +113,8 @@ impl IconId {
             Self::Link => include_bytes!("../../assets/icons/link.svg"),
             Self::ArrowLeft => include_bytes!("../../assets/icons/arrow_left.svg"),
             Self::Power => include_bytes!("../../assets/icons/power.svg"),
+            Self::ChevronDown => include_bytes!("../../assets/icons/chevron_down.svg"),
+            Self::ChevronUp => include_bytes!("../../assets/icons/chevron_up.svg"),
         }
     }
 
@@ -127,6 +137,8 @@ impl IconId {
             Self::Link => "Link Fans",
             Self::ArrowLeft => "Back",
             Self::Power => "Exit",
+            Self::ChevronDown => "Show Graph",
+            Self::ChevronUp => "Hide Graph",
         }
     }
 
@@ -137,6 +149,7 @@ impl IconId {
             Self::Link => Some("a11y.link_fans"),
             Self::ArrowLeft => Some("a11y.back_button"),
             Self::Power => Some("a11y.exit_button"),
+            Self::ChevronDown | Self::ChevronUp => Some("a11y.curve_toggle_graph"),
             _ => None,
         }
     }

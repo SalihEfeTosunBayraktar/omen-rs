@@ -6,7 +6,7 @@ use egui::{
 use crate::config::ThemeConfig;
 use crate::ui::color_utils::{blend_over, parse_hex_color, with_alpha};
 use crate::ui::state::{UiAction, UiState};
-use crate::ui::theme_bridge::{ThemeBridge, SELECTED_BG_ALPHA};
+use crate::ui::theme_bridge::{ThemeBridge, SELECTED_BG_ALPHA, SELECTED_BORDER_ALPHA};
 
 const SWATCH_RADIUS: f32 = 4.0;
 const SWATCH_GAP: f32 = 2.5;
@@ -94,7 +94,7 @@ fn paint_theme_chip(
     }
 
     let text_x = paint_swatches(painter, rect, preview);
-    let text_color = if selected { p.primary } else { p.text_primary };
+    let text_color = if selected { p.text_primary } else { p.text_muted };
     let font_id = FontId::proportional(theme.config.typography.caption);
     painter.text(
         pos2(text_x, rect.center().y),
@@ -141,7 +141,7 @@ fn chip_fill(
 fn chip_stroke(theme: &ThemeBridge, selected: bool, hovered: bool) -> Stroke {
     let p = &theme.palette;
     if selected {
-        Stroke::new(SELECTED_STROKE_WIDTH, p.primary)
+        Stroke::new(SELECTED_STROKE_WIDTH, with_alpha(p.primary, SELECTED_BORDER_ALPHA))
     } else if hovered {
         Stroke::new(theme.config.layout.stroke_width, p.primary)
     } else {

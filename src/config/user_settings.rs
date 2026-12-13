@@ -45,6 +45,8 @@ pub struct UserSettings {
     pub saved_thermal_profile: ThermalProfile,
     #[serde(default)]
     pub active_fan_profile_id: Option<String>,
+    #[serde(default)]
+    pub curve_chart_expanded: bool,
     // Tablo veya skaler olarak serileşebileceği için tüm skalerlerden sonra ve tablolardan önce durur / Positioned for valid TOML
     #[serde(default)]
     pub saved_fan_mode: SavedFanMode,
@@ -73,6 +75,7 @@ impl UserSettings {
             fan_curve: config.fan_curve.default_curve(),
             saved_fan_profiles: Vec::new(),
             active_fan_profile_id: None,
+            curve_chart_expanded: false,
         }
     }
 

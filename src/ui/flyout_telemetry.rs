@@ -1,4 +1,4 @@
-use egui::{Color32, CornerRadius, Frame, Label, Margin, RichText, Stroke, Ui};
+use egui::{CornerRadius, Frame, Label, Margin, RichText, Stroke, Ui};
 
 use crate::model::telemetry::MonitorSnapshot;
 use crate::ui::icons::{tinted_icon, IconId};
@@ -16,7 +16,6 @@ struct TelemetryCell<'a> {
     label: &'a str,
     primary: &'a str,
     sub: &'a str,
-    accent: Color32,
 }
 
 // 4 eşit sütunlu kompakt canlı telemetri şeridi (CPU, GPU, RAM, FAN) / 4-col compact telemetry strip
@@ -37,12 +36,11 @@ pub fn render_telemetry_strip(
         let (gpu_val, gpu_sub) = format_gpu(state, snap);
         let (ram_val, ram_sub) = format_ram(snap);
         let (fan_val, fan_sub) = format_fan(state, snap);
-        let p = &theme.palette;
         let cells = [
-            TelemetryCell { icon: IconId::Cpu, label: state.text("flyout.col_cpu"), primary: &cpu_val, sub: &cpu_sub, accent: p.chart_cpu },
-            TelemetryCell { icon: IconId::Gpu, label: state.text("flyout.col_gpu"), primary: &gpu_val, sub: &gpu_sub, accent: p.chart_gpu },
-            TelemetryCell { icon: IconId::Memory, label: state.text("flyout.col_ram"), primary: &ram_val, sub: &ram_sub, accent: p.primary },
-            TelemetryCell { icon: IconId::Fan, label: state.text("flyout.col_fan"), primary: &fan_val, sub: &fan_sub, accent: p.chart_fan },
+            TelemetryCell { icon: IconId::Cpu, label: state.text("flyout.col_cpu"), primary: &cpu_val, sub: &cpu_sub },
+            TelemetryCell { icon: IconId::Gpu, label: state.text("flyout.col_gpu"), primary: &gpu_val, sub: &gpu_sub },
+            TelemetryCell { icon: IconId::Memory, label: state.text("flyout.col_ram"), primary: &ram_val, sub: &ram_sub },
+            TelemetryCell { icon: IconId::Fan, label: state.text("flyout.col_fan"), primary: &fan_val, sub: &fan_sub },
         ];
         ui.columns(4, |cols| {
             for (idx, cell) in cells.iter().enumerate() {
@@ -59,7 +57,7 @@ fn render_cell(ui: &mut Ui, theme: &ThemeBridge, cell: &TelemetryCell<'_>) {
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme.config.spacing.xs;
-            ui.add(tinted_icon(cell.icon, TELEMETRY_ICON_SIZE, cell.accent));
+            ui.add(tinted_icon(cell.icon, TELEMETRY_ICON_SIZE, p.text_muted));
             ui.add(
                 Label::new(
                     RichText::new(cell.label)

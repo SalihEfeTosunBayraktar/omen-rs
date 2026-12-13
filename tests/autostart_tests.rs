@@ -208,7 +208,7 @@ fn ui_state_startup_sync_is_readonly_and_enable_disable_toggles_store() {
     state.set_autostart_enabled(true, Some(&service)).expect("enable should succeed");
     assert!(state.bundle.user_settings.autostart_enabled);
     assert_eq!(store.stored_command().as_deref(), Some(r#""C:\Program Files\Omen RS\omen-rs.exe" --minimized"#));
-    assert_eq!(state.settings_feedback.as_ref().map(|f| f.message_key.as_str()), Some("settings.autostart_enabled_ok"));
+    assert!(state.settings_feedback.is_none(), "routine autostart toggle must not emit success toast");
 
     state.set_autostart_enabled(false, Some(&service)).expect("disable should succeed");
     assert!(!state.bundle.user_settings.autostart_enabled);
@@ -294,8 +294,7 @@ fn i18n_autostart_keys_have_tr_en_parity_and_zero_emojis() {
         "settings.autostart_enabled", "settings.autostart_enabled_tooltip",
         "settings.start_minimized", "settings.start_minimized_tooltip",
         "settings.auto_apply_on_startup", "settings.auto_apply_on_startup_tooltip",
-        "settings.autostart_enabled_ok", "settings.autostart_disabled_ok",
-        "settings.autostart_updated_ok", "settings.autostart_failed", "feedback.startup_applied",
+        "settings.autostart_failed",
     ];
     for key in required {
         assert!(tr.contains_key(key), "missing TR key {key}");

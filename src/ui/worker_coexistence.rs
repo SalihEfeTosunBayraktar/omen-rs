@@ -4,13 +4,13 @@ use crate::model::error::HardwareError;
 use crate::service::MonitorService;
 use crate::ui::worker_protocol::{ActionFeedback, FeedbackOrigin, WorkerCommand};
 
-// OGH süreç sonlandırma komutunu işler / Dispatches OGH process termination worker commands
+// OGH süreç sonlandırma komutunu işler; yalnız hata varsa geri bildirim döner / Dispatches OGH kill commands
 pub fn dispatch_coexistence_command<B, T, C>(
     service: &mut MonitorService<B, T, C>,
     terminator: Option<&dyn ProcessTerminator>,
     cmd: &WorkerCommand,
     elevated: bool,
-) -> Option<ActionFeedback>
+) -> Option<Option<ActionFeedback>>
 where
     B: BiosTransport,
     T: TelemetryProvider,
@@ -34,21 +34,21 @@ pub fn terminate_single_ogh<B, T, C>(
     pid: u32,
     name: &str,
     elevated: bool,
-) -> ActionFeedback
+) -> Option<ActionFeedback>
 where
     B: BiosTransport,
     T: TelemetryProvider,
     C: CoexistenceDetector,
 {
     let Some(term) = terminator else {
-        return unavailable_feedback();
+        return Some(unavailable_feedback());
     };
     let Some(target) = find_verified_ogh_target(service, pid, name) else {
-        return ActionFeedback::err(
+        return Some(ActionFeedback::err(
             "coexistence.feedback_not_allowed",
             Some(format!("{name} (PID {pid})")),
             FeedbackOrigin::Termination,
-        );
+        ));
     };
     map_single_outcome(term.terminate_pid(pid), &target, elevated)
 }
@@ -77,24 +77,20 @@ fn map_single_outcome(
     res: Result<(), HardwareError>,
     target: &crate::model::telemetry::CoexistenceProcess,
     elevated: bool,
-) -> ActionFeedback {
+) -> Option<ActionFeedback> {
     let label = format!("{} (PID {})", target.name, target.pid);
     match res {
-        Ok(()) => ActionFeedback::ok(
-            "coexistence.feedback_terminated_one",
-            Some(label),
-            FeedbackOrigin::Termination,
-        ),
-        Err(HardwareError::AccessDenied(_)) => ActionFeedback::err(
+        Ok(()) => None,
+        Err(HardwareError::AccessDenied(_)) => Some(ActionFeedback::err(
             "coexistence.feedback_access_denied",
             Some(label),
             denied_origin(elevated, target.is_conflict),
-        ),
-        Err(err) => ActionFeedback::err(
+        )),
+        Err(err) => Some(ActionFeedback::err(
             "coexistence.feedback_terminate_failed",
             Some(format!("{label}: {err}")),
             FeedbackOrigin::Termination,
-        ),
+        )),
     }
 }
 
@@ -111,23 +107,19 @@ pub fn terminate_conflicting_ogh<B, T, C>(
     service: &mut MonitorService<B, T, C>,
     terminator: Option<&dyn ProcessTerminator>,
     elevated: bool,
-) -> ActionFeedback
+) -> Option<ActionFeedback>
 where
     B: BiosTransport,
     T: TelemetryProvider,
     C: CoexistenceDetector,
 {
     let Some(term) = terminator else {
-        return unavailable_feedback();
+        return Some(unavailable_feedback());
     };
     let current = service.scan_coexistence_fresh();
     let targets: Vec<_> = current.processes.into_iter().filter(|p| p.is_conflict).collect();
     if targets.is_empty() {
-        return ActionFeedback::ok(
-            "coexistence.feedback_none_conflicting",
-            None,
-            FeedbackOrigin::Termination,
-        );
+        return None;
     }
     let (terminated, denied, failed) = run_batch_termination(term, &targets);
     build_batch_feedback(targets.len(), terminated, denied, failed, elevated)
@@ -156,13 +148,9 @@ fn build_batch_feedback(
     denied: usize,
     failed: usize,
     elevated: bool,
-) -> ActionFeedback {
+) -> Option<ActionFeedback> {
     if denied == 0 && failed == 0 {
-        return ActionFeedback::ok(
-            "coexistence.feedback_terminated_all",
-            Some(terminated.to_string()),
-            FeedbackOrigin::Termination,
-        );
+        return None;
     }
     if terminated > 0 {
         let key = if denied > 0 {
@@ -175,20 +163,20 @@ fn build_batch_feedback(
         } else {
             FeedbackOrigin::Conflict
         };
-        return ActionFeedback::err(key, Some(format!("{terminated}/{total}")), origin);
+        return Some(ActionFeedback::err(key, Some(format!("{terminated}/{total}")), origin));
     }
     if denied > 0 {
-        return ActionFeedback::err(
+        return Some(ActionFeedback::err(
             "coexistence.feedback_access_denied",
             Some(denied.to_string()),
             denied_origin(elevated, true),
-        );
+        ));
     }
-    ActionFeedback::err(
+    Some(ActionFeedback::err(
         "coexistence.feedback_terminate_failed",
         Some(failed.to_string()),
         FeedbackOrigin::Conflict,
-    )
+    ))
 }
 
 fn denied_origin(elevated: bool, is_conflict: bool) -> FeedbackOrigin {

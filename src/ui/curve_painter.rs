@@ -7,8 +7,8 @@ use crate::ui::theme_bridge::{with_alpha, ThemeBridge};
 
 const GRID_ALPHA: u8 = 58;
 const AREA_FILL_ALPHA: u8 = 36;
-const LIVE_LINE_ALPHA: u8 = 180;
-const LIVE_HALO_ALPHA: u8 = 70;
+const LIVE_LINE_ALPHA: u8 = 130;
+const LIVE_HALO_ALPHA: u8 = 64;
 const CURVE_STROKE_WIDTH: f32 = 2.5;
 const LIVE_LINE_STROKE: f32 = 1.5;
 const NODE_RING_STROKE: f32 = 2.0;
@@ -151,12 +151,12 @@ pub fn paint_live_operating_point(
     };
     let speed_pct = evaluate_speed_pct(&state.fan_curve, temp_c);
     let pos = plot.to_pos(temp_c, f32::from(speed_pct));
-    let color = theme.palette.chart_fan;
+    let accent = theme.palette.primary;
     let painter = ui.painter();
-    paint_vertical_dashed(painter, pos.x, plot.rect.top(), plot.rect.bottom(), color);
-    painter.circle_filled(pos, LIVE_HALO_RADIUS, with_alpha(color, LIVE_HALO_ALPHA));
-    painter.circle_filled(pos, LIVE_DOT_RADIUS, color);
-    painter.circle_stroke(pos, LIVE_DOT_RADIUS, Stroke::new(NODE_RING_STROKE, theme.palette.surface));
+    paint_vertical_dashed(painter, pos.x, plot.rect.top(), plot.rect.bottom(), theme.palette.text_muted);
+    painter.circle_filled(pos, LIVE_HALO_RADIUS, with_alpha(accent, LIVE_HALO_ALPHA));
+    painter.circle_filled(pos, LIVE_DOT_RADIUS, accent);
+    painter.circle_stroke(pos, LIVE_DOT_RADIUS, Stroke::new(NODE_RING_STROKE, theme.palette.text_primary));
 }
 
 fn paint_vertical_dashed(painter: &egui::Painter, x: f32, top: f32, bottom: f32, color: Color32) {

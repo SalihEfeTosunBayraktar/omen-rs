@@ -38,40 +38,49 @@ fn target_flyout_size_scales_for_each_view_mode_and_banner_state() {
     let extra = layout.flyout_banner_extra_px;
 
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::Auto, false, layout),
+        target_flyout_size(NavTab::Main, FanMode::Auto, false, false, layout),
         (w, layout.flyout_height_compact)
     );
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::Auto, true, layout),
+        target_flyout_size(NavTab::Main, FanMode::Auto, true, true, layout),
         (w, layout.flyout_height_compact + extra)
     );
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::MaxFan, false, layout),
+        target_flyout_size(NavTab::Main, FanMode::MaxFan, false, false, layout),
         (w, layout.flyout_height_compact)
     );
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::Manual { cpu_level: 28, gpu_level: 28 }, false, layout),
+        target_flyout_size(NavTab::Main, FanMode::Manual { cpu_level: 28, gpu_level: 28 }, false, false, layout),
         (w, layout.flyout_height_manual)
     );
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::Manual { cpu_level: 28, gpu_level: 28 }, true, layout),
+        target_flyout_size(NavTab::Main, FanMode::Manual { cpu_level: 28, gpu_level: 28 }, false, true, layout),
         (w, layout.flyout_height_manual + extra)
     );
+    // Eğri modu daraltılmış ve genişletilmiş yükseklikler / Curve collapsed vs expanded heights
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, false, layout),
+        target_flyout_size(NavTab::Main, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, false, false, layout),
+        (w, layout.flyout_height_curve_collapsed)
+    );
+    assert_eq!(
+        target_flyout_size(NavTab::Main, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, false, true, layout),
+        (w, layout.flyout_height_curve_collapsed + extra)
+    );
+    assert_eq!(
+        target_flyout_size(NavTab::Main, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, true, false, layout),
         (w, layout.flyout_height_curve)
     );
     assert_eq!(
-        target_flyout_size(NavTab::Main, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, true, layout),
+        target_flyout_size(NavTab::Main, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, true, true, layout),
         (w, layout.flyout_height_curve + extra)
     );
     // Ayarlar sabit yükseklik kullanır / Settings uses dedicated fixed height
     assert_eq!(
-        target_flyout_size(NavTab::Settings, FanMode::Auto, false, layout),
+        target_flyout_size(NavTab::Settings, FanMode::Auto, false, false, layout),
         (w, layout.flyout_height_settings)
     );
     assert_eq!(
-        target_flyout_size(NavTab::Settings, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, true, layout),
+        target_flyout_size(NavTab::Settings, FanMode::Curve { cpu_level: 28, gpu_level: 28 }, true, true, layout),
         (w, layout.flyout_height_settings)
     );
 }
@@ -134,5 +143,26 @@ fn settings_auto_save_toggles_persist_immediately_and_exit_action_signals_shutdo
 
     let exit2 = dispatch_ui_actions(&mut state, &worker, None, vec![UiAction::ExitApp]);
     assert!(exit2);
+    assert!(state.settings_feedback.is_none(), "routine settings saves must not emit success toast");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn curve_chart_toggle_persists_silently_and_defaults_collapsed() {
+    let (bundle, dir) = load_temp_bundle("curve_collapse");
+    let (worker, _cmd_rx) = mock_worker();
+    let mut state = UiState::new(bundle);
+    assert!(!state.bundle.user_settings.curve_chart_expanded);
+
+    dispatch_ui_actions(&mut state, &worker, None, vec![UiAction::ToggleCurveChart]);
+    assert!(state.bundle.user_settings.curve_chart_expanded);
+    assert!(state.feedback.is_none());
+    let reloaded = UserSettings::load_or_default(&state.bundle.user_settings_path(), &state.bundle.app)
+        .expect("reloaded settings");
+    assert!(reloaded.curve_chart_expanded);
+
+    dispatch_ui_actions(&mut state, &worker, None, vec![UiAction::ToggleCurveChart]);
+    assert!(!state.bundle.user_settings.curve_chart_expanded);
+    assert!(state.feedback.is_none());
     let _ = fs::remove_dir_all(&dir);
 }

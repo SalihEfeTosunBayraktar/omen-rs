@@ -87,16 +87,15 @@ fn render_ogh_confirmation_banner(
     ui.add_space(theme.config.spacing.sm);
 }
 
-// Kapatılabilir komut geri bildirim şeridi / Compact dismissible command feedback banner
+// Yalnız hata durumlarında kapatılabilir geri bildirim şeridi / Dismissible error-only feedback banner
 pub fn render_feedback_banner(ui: &mut Ui, state: &mut UiState, theme: &ThemeBridge) {
     let Some(fb) = state.feedback.clone() else {
         return;
     };
-    let (icon, accent) = if fb.is_error {
-        (IconId::Alert, theme.palette.danger)
-    } else {
-        (IconId::Shield, theme.palette.success)
-    };
+    if !fb.is_error {
+        return;
+    }
+    let (icon, accent) = (IconId::Alert, theme.palette.danger);
     let base = state.text(&fb.message_key);
     let msg = match fb.detail {
         Some(ref d) => format!("{base} ({d})"),

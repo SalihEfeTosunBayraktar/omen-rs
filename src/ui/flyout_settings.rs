@@ -26,30 +26,25 @@ pub fn render_flyout_settings(
 }
 
 fn render_settings_feedback(ui: &mut Ui, state: &mut UiState, theme: &ThemeBridge) {
-    let Some(fb) = state.settings_feedback.clone() else {
+    let Some(fb) = state.settings_feedback.clone().filter(|f| f.is_error) else {
         return;
     };
-    let (icon, accent) = if fb.is_error {
-        (IconId::Alert, theme.palette.danger)
-    } else {
-        (IconId::Shield, theme.palette.success)
-    };
+    let accent = theme.palette.danger;
     let base = state.text(&fb.message_key);
-    let msg = match fb.detail.as_ref() {
-        Some(detail) => format!("{base}: {detail}"),
-        None => base.to_string(),
-    };
+    let msg = fb.detail.as_ref().map_or_else(|| base.to_string(), |d| format!("{base}: {d}"));
     let cap = theme.config.typography.caption;
     let mut dismiss = false;
     theme.banner_frame(accent).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            ui.add(tinted_icon(icon, theme.config.layout.icon_sm, accent));
-            ui.add(egui::Label::new(RichText::new(msg).size(cap).color(theme.palette.text_primary)).wrap());
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(RichText::new(state.text("thermal.dismiss")).size(cap)).clicked() {
-                    dismiss = true;
-                }
+        let row_size = egui::vec2(ui.available_width(), 0.0);
+        ui.allocate_ui_with_layout(row_size, Layout::right_to_left(Align::Center), |ui| {
+            if ui.button(RichText::new(state.text("thermal.dismiss")).size(cap)).clicked() {
+                dismiss = true;
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add(tinted_icon(IconId::Alert, theme.config.layout.icon_sm, accent));
+                let rt = RichText::new(&msg).size(cap).color(theme.palette.text_primary);
+                ui.add(egui::Label::new(rt).wrap());
             });
         });
     });

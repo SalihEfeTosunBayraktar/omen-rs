@@ -123,7 +123,7 @@ where
             engage_max_fan(service, curve_state, reason, temp_c, elevated, now)
         }
         GuardDecision::ReleaseToSafeMode => {
-            Some(release_to_auto(service, curve_state, elevated, restore_profile, now))
+            release_to_auto(service, curve_state, elevated, restore_profile, now)
         }
     };
     sync_monitor_statuses(service, monitor, now);
@@ -177,22 +177,22 @@ fn release_to_auto<B, T, C>(
     elevated: bool,
     restore_profile: Option<(ThermalProfile, bool)>,
     now: Instant,
-) -> ActionFeedback
+) -> Option<ActionFeedback>
 where
     B: BiosTransport,
     T: TelemetryProvider,
     C: CoexistenceDetector,
 {
     if service.controller().is_safe_mode() || !elevated {
-        return ActionFeedback::ok("guard.cooled_readonly", None, FeedbackOrigin::General);
+        return None;
     }
     match service.controller_mut().restore_auto_mode(restore_profile) {
         Ok(()) => {
             curve_state.reset_evaluator();
             service.watchdog_mut().notify_mode_changed(FanMode::Auto, now);
-            ActionFeedback::ok("guard.released_to_auto", None, FeedbackOrigin::General)
+            None
         }
-        Err(err) => feedback_from_service_error(&err),
+        Err(err) => Some(feedback_from_service_error(&err)),
     }
 }
 

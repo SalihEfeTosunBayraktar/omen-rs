@@ -212,7 +212,7 @@ pub fn run_write_command<B, T, C>(
     service: &mut MonitorService<B, T, C>,
     command: WorkerCommand,
     on_battery: bool,
-) -> Option<Result<&'static str, ServiceError>>
+) -> Option<Result<(), ServiceError>>
 where
     B: BiosTransport,
     T: TelemetryProvider,
@@ -220,26 +220,18 @@ where
 {
     let ctrl = service.controller_mut();
     let res = match command {
-        WorkerCommand::SetThermalProfile(p) => {
-            ctrl.set_thermal_profile(p, on_battery).map(|_| "feedback.profile_applied")
+        WorkerCommand::SetThermalProfile(p) => ctrl.set_thermal_profile(p, on_battery),
+        WorkerCommand::SetFanAuto { restore_profile } => {
+            ctrl.restore_auto_mode(restore_profile.map(|p| (p, on_battery)))
         }
-        WorkerCommand::SetFanAuto { restore_profile } => ctrl
-            .restore_auto_mode(restore_profile.map(|p| (p, on_battery)))
-            .map(|_| "feedback.fan_auto_applied"),
-        WorkerCommand::SetFanManual { cpu_level, gpu_level } => ctrl
-            .set_manual_fan_levels(cpu_level, gpu_level)
-            .map(|_| "feedback.fan_manual_applied"),
-        WorkerCommand::SetMaxFan { enabled, restore_profile } => ctrl
-            .set_max_fan(enabled, restore_profile.map(|p| (p, on_battery)))
-            .map(|_| {
-                if enabled { "feedback.max_fan_enabled" } else { "feedback.max_fan_disabled" }
-            }),
-        WorkerCommand::SetGpuPowerPreset(p) => {
-            ctrl.set_gpu_power_preset(p).map(|_| "feedback.gpu_power_applied")
+        WorkerCommand::SetFanManual { cpu_level, gpu_level } => {
+            ctrl.set_manual_fan_levels(cpu_level, gpu_level)
         }
-        WorkerCommand::SetBacklight(on) => {
-            ctrl.set_backlight(on).map(|_| "feedback.backlight_applied")
+        WorkerCommand::SetMaxFan { enabled, restore_profile } => {
+            ctrl.set_max_fan(enabled, restore_profile.map(|p| (p, on_battery)))
         }
+        WorkerCommand::SetGpuPowerPreset(p) => ctrl.set_gpu_power_preset(p),
+        WorkerCommand::SetBacklight(on) => ctrl.set_backlight(on),
         _ => return None,
     };
     Some(res)

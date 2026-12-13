@@ -85,7 +85,7 @@ impl WorkerCurveState {
         Ok(false)
     }
 
-    // Eğri komutlarını uygular veya günceller; başarıda i18n anahtarı döner / Dispatches curve commands
+    // Eğri komutlarını uygular veya günceller; yenileme gerekip gerekmediğini döner / Dispatches curve commands
     pub fn dispatch_command<B, T, C>(
         &mut self,
         service: &mut MonitorService<B, T, C>,
@@ -94,21 +94,19 @@ impl WorkerCurveState {
         temps: (Option<f32>, Option<f32>),
         elevated: bool,
         now: Instant,
-    ) -> Option<Result<Option<&'static str>, ServiceError>>
+    ) -> Option<Result<bool, ServiceError>>
     where
         B: BiosTransport,
         T: TelemetryProvider,
         C: CoexistenceDetector,
     {
         match cmd {
-            WorkerCommand::ApplyFanCurve { curve } => Some(
-                self.apply(service, config, curve.clone(), temps, now)
-                    .map(|()| Some("feedback.fan_curve_applied")),
-            ),
-            WorkerCommand::UpdateFanCurveConfig { curve } => Some(
-                self.update(service, config, curve.clone(), temps, elevated, now)
-                    .map(|changed| changed.then_some("feedback.fan_curve_updated")),
-            ),
+            WorkerCommand::ApplyFanCurve { curve } => {
+                Some(self.apply(service, config, curve.clone(), temps, now).map(|()| true))
+            }
+            WorkerCommand::UpdateFanCurveConfig { curve } => {
+                Some(self.update(service, config, curve.clone(), temps, elevated, now))
+            }
             _ => None,
         }
     }

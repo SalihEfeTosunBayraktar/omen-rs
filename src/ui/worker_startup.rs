@@ -8,7 +8,7 @@ use crate::model::hardware::{FanMode, SavedFanMode, ThermalProfile};
 use crate::model::telemetry::MonitorSnapshot;
 use crate::service::MonitorService;
 use crate::ui::worker_curve::WorkerCurveState;
-use crate::ui::worker_protocol::{feedback_from_service_error, ActionFeedback, FeedbackOrigin};
+use crate::ui::worker_protocol::{feedback_from_service_error, ActionFeedback};
 
 // Açılış uygulaması değerlendirmesi için adım bağlamı / Tick context for startup auto-apply
 pub struct StartupTickContext<'a> {
@@ -59,14 +59,14 @@ impl WorkerStartupState {
         if guard_triggered || service.controller().is_safe_mode() || !self.config.enabled {
             return None;
         }
-        let (applied_profile, fb) = apply_startup_settings(
+        let (applied_profile, err_fb) = apply_startup_settings(
             service, curve_state, ctx.app_config, &self.config, ctx.temps, ctx.on_battery, ctx.now,
         );
         if let Some(profile) = applied_profile {
             *last_profile = Some(profile);
         }
         monitor.watchdog_state = service.watchdog().status(service.controller().active_mode(), ctx.now);
-        Some(fb)
+        err_fb
     }
 }
 
@@ -127,7 +127,7 @@ pub fn apply_startup_settings<B, T, C>(
     temps: (Option<f32>, Option<f32>),
     on_battery: bool,
     now: Instant,
-) -> (Option<ThermalProfile>, ActionFeedback)
+) -> (Option<ThermalProfile>, Option<ActionFeedback>)
 where
     B: BiosTransport,
     T: TelemetryProvider,
@@ -139,20 +139,17 @@ where
             Ok(()) => {
                 curve_state.reset_evaluator();
                 service.watchdog_mut().notify_mode_changed(FanMode::Auto, now);
-                (Some(profile), ActionFeedback::ok("feedback.startup_applied", None, FeedbackOrigin::General))
+                (Some(profile), None)
             }
-            Err(err) => (None, feedback_from_service_error(&err)),
+            Err(err) => (None, Some(feedback_from_service_error(&err))),
         };
     }
     if let Err(err) = service.controller_mut().set_thermal_profile(profile, on_battery) {
-        return (None, feedback_from_service_error(&err));
+        return (None, Some(feedback_from_service_error(&err)));
     }
     match apply_non_auto_mode(service, curve_state, config, startup, temps, now) {
-        Ok(()) => (
-            Some(profile),
-            ActionFeedback::ok("feedback.startup_applied", None, FeedbackOrigin::General),
-        ),
-        Err(err) => (Some(profile), feedback_from_service_error(&err)),
+        Ok(()) => (Some(profile), None),
+        Err(err) => (Some(profile), Some(feedback_from_service_error(&err))),
     }
 }
 

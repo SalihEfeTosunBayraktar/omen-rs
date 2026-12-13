@@ -40,6 +40,7 @@ pub struct LayoutTokens {
     pub flyout_icon_btn_size: f32,
     pub flyout_height_compact: f32,
     pub flyout_height_manual: f32,
+    pub flyout_height_curve_collapsed: f32,
     pub flyout_height_curve: f32,
     pub flyout_height_settings: f32,
     pub flyout_banner_extra_px: f32,
@@ -87,6 +88,7 @@ fn validate_flyout_tokens(layout: &LayoutTokens) -> Result<(), ConfigError> {
         || layout.flyout_icon_btn_size <= 0.0
         || layout.flyout_height_compact <= 0.0
         || layout.flyout_height_manual <= 0.0
+        || layout.flyout_height_curve_collapsed <= 0.0
         || layout.flyout_height_curve <= 0.0
         || layout.flyout_height_settings <= 0.0
         || layout.flyout_banner_extra_px <= 0.0

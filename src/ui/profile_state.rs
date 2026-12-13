@@ -6,7 +6,7 @@ use crate::service::fan_profile_store::{
     create_profile, delete_profile, find_profile, rename_profile, update_profile_curve,
     ProfileError,
 };
-use crate::ui::state::{err_feedback, ok_feedback_with_detail, UiState};
+use crate::ui::state::{err_feedback, UiState};
 
 // Kayıtlı fan profili çubuğu satır içi form durumu / Inline input state for saved profile bar
 #[derive(Debug, Default, Clone)]
@@ -15,19 +15,55 @@ pub struct ProfileBarState {
     pub new_name: String,
     pub renaming_id: Option<String>,
     pub rename_input: String,
+    focus_requested: bool,
 }
 
 impl ProfileBarState {
+    // Yeni profil oluşturma girişini açar ve odak ister / Starts inline create with focus request
+    pub fn start_create(&mut self) {
+        self.creating = true;
+        self.new_name.clear();
+        self.cancel_rename();
+        self.focus_requested = true;
+    }
+
+    // Yeni profil oluşturma girişini kapatır / Cancels inline profile creation
+    pub fn cancel_create(&mut self) {
+        self.creating = false;
+        self.new_name.clear();
+        self.focus_requested = false;
+    }
+
     // Seçili profil için satır içi yeniden adlandırmayı başlatır / Starts inline rename editing
     pub fn start_rename(&mut self, id: &str, current_name: &str) {
+        self.creating = false;
+        self.new_name.clear();
         self.renaming_id = Some(id.to_string());
         self.rename_input = current_name.to_string();
+        self.focus_requested = true;
     }
 
     // Satır içi yeniden adlandırma düzenleyicisini kapatır / Cancels active inline rename
     pub fn cancel_rename(&mut self) {
         self.renaming_id = None;
         self.rename_input.clear();
+        self.focus_requested = false;
+    }
+
+    // Aktif satır içi oluşturma veya adlandırma olup olmadığını bildirir / Reports active inline edit
+    pub fn is_editing(&self) -> bool {
+        self.creating || self.renaming_id.is_some()
+    }
+
+    // Herhangi bir açık satır içi düzenlemeyi kapatır / Cancels any active inline editing
+    pub fn cancel_editing(&mut self) {
+        self.cancel_create();
+        self.cancel_rename();
+    }
+
+    // Tek seferlik TextEdit odak isteğini tüketir / Consumes one-shot TextEdit focus request
+    pub fn take_focus_request(&mut self) -> bool {
+        std::mem::take(&mut self.focus_requested)
     }
 }
 
@@ -62,34 +98,24 @@ impl UiState {
         if mark_curve_mode {
             self.bundle.user_settings.saved_fan_mode = SavedFanMode::Curve;
         }
-        let updated_profile_name = self.sync_active_profile_curve(&clean);
-        let (ok_key, detail) = match updated_profile_name {
-            Some(name) => ("profile.feedback_updated", Some(name)),
-            None => ("feedback.fan_curve_saved", None),
-        };
-        if let Err(err) = self.persist_profile_change(
-            prev, ok_key, detail, "feedback.fan_curve_save_failed",
-        ) {
+        self.sync_active_profile_curve(&clean);
+        if let Err(err) = self.persist_profile_change(prev, "feedback.fan_curve_save_failed") {
             self.fan_curve = prev_curve;
             return Err(err);
         }
         Ok(())
     }
 
-    fn sync_active_profile_curve(
-        &mut self,
-        clean: &crate::model::fan_curve::FanCurveConfig,
-    ) -> Option<String> {
-        let active_id = self.bundle.user_settings.active_fan_profile_id.clone()?;
-        update_profile_curve(
+    fn sync_active_profile_curve(&mut self, clean: &crate::model::fan_curve::FanCurveConfig) {
+        let Some(active_id) = self.bundle.user_settings.active_fan_profile_id.clone() else {
+            return;
+        };
+        let _ = update_profile_curve(
             &mut self.bundle.user_settings.saved_fan_profiles,
             &active_id,
             clean,
             &self.bundle.app.fan_curve,
-        )
-        .ok()?;
-        find_profile(&self.bundle.user_settings.saved_fan_profiles, &active_id)
-            .map(|p| p.name.clone())
+        );
     }
 
     // Geçerli eğriden yeni adlandırılmış özel profil oluşturur ve kaydeder / Creates and persists profile
@@ -108,18 +134,11 @@ impl UiState {
         self.fan_curve = created.curve.clone();
         self.bundle.user_settings.fan_curve = created.curve.clone();
         self.bundle.user_settings.active_fan_profile_id = Some(created.id.clone());
-        if let Err(err) = self.persist_profile_change(
-            prev,
-            "profile.feedback_created",
-            Some(created.name.clone()),
-            "profile.err_save_failed",
-        ) {
+        if let Err(err) = self.persist_profile_change(prev, "profile.err_save_failed") {
             self.fan_curve = prev_curve;
             return Err(err);
         }
-        self.profile_ui.creating = false;
-        self.profile_ui.new_name.clear();
-        self.profile_ui.cancel_rename();
+        self.profile_ui.cancel_editing();
         Ok(created)
     }
 
@@ -135,12 +154,7 @@ impl UiState {
         self.fan_curve = clean.clone();
         self.bundle.user_settings.fan_curve = clean;
         self.bundle.user_settings.active_fan_profile_id = Some(found.id.clone());
-        if let Err(err) = self.persist_profile_change(
-            prev,
-            "profile.feedback_loaded",
-            Some(found.name.clone()),
-            "profile.err_save_failed",
-        ) {
+        if let Err(err) = self.persist_profile_change(prev, "profile.err_save_failed") {
             self.fan_curve = prev_curve;
             return Err(err);
         }
@@ -160,24 +174,16 @@ impl UiState {
         ) {
             return Err(self.record_profile_error(&err));
         }
-        let clean_name = new_name.trim().to_string();
-        self.persist_profile_change(
-            prev,
-            "profile.feedback_renamed",
-            Some(clean_name),
-            "profile.err_save_failed",
-        )?;
+        self.persist_profile_change(prev, "profile.err_save_failed")?;
         self.profile_ui.cancel_rename();
         Ok(())
     }
 
     // Seçili özel profili siler ve değişikliği diske kaydeder / Deletes named profile and persists
     pub fn delete_fan_profile(&mut self, id: &str) -> Result<(), String> {
-        let Some(deleted_name) = find_profile(&self.bundle.user_settings.saved_fan_profiles, id)
-            .map(|p| p.name.clone())
-        else {
+        if find_profile(&self.bundle.user_settings.saved_fan_profiles, id).is_none() {
             return Err(self.record_profile_error(&ProfileError::NotFound));
-        };
+        }
         let prev = self.bundle.user_settings.clone();
         if let Err(err) = delete_profile(&mut self.bundle.user_settings.saved_fan_profiles, id) {
             return Err(self.record_profile_error(&err));
@@ -185,12 +191,7 @@ impl UiState {
         if self.bundle.user_settings.active_fan_profile_id.as_deref() == Some(id) {
             self.bundle.user_settings.active_fan_profile_id = None;
         }
-        self.persist_profile_change(
-            prev,
-            "profile.feedback_deleted",
-            Some(deleted_name),
-            "profile.err_save_failed",
-        )?;
+        self.persist_profile_change(prev, "profile.err_save_failed")?;
         if self.profile_ui.renaming_id.as_deref() == Some(id) {
             self.profile_ui.cancel_rename();
         }
@@ -203,6 +204,7 @@ impl UiState {
         self.draft_settings.saved_fan_profiles = self.bundle.user_settings.saved_fan_profiles.clone();
         self.draft_settings.active_fan_profile_id =
             self.bundle.user_settings.active_fan_profile_id.clone();
+        self.draft_settings.curve_chart_expanded = self.bundle.user_settings.curve_chart_expanded;
         self.draft_settings.saved_thermal_profile = self.bundle.user_settings.saved_thermal_profile;
         self.draft_settings.saved_fan_mode = self.bundle.user_settings.saved_fan_mode;
         self.draft_settings.auto_apply_on_startup = self.bundle.user_settings.auto_apply_on_startup;
@@ -211,14 +213,12 @@ impl UiState {
     fn persist_profile_change(
         &mut self,
         prev_settings: UserSettings,
-        ok_key: &str,
-        detail: Option<String>,
         err_key: &str,
     ) -> Result<(), String> {
         match self.bundle.save_user_settings() {
             Ok(()) => {
                 self.sync_profiles_to_draft();
-                self.feedback = Some(ok_feedback_with_detail(ok_key, detail));
+                self.feedback = None;
                 Ok(())
             }
             Err(err) => {

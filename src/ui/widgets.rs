@@ -6,6 +6,7 @@ use egui::{
 use crate::ui::icons::{tinted_icon, tinted_icon_with_alt, IconId};
 use crate::ui::theme_bridge::{
     blend_over, with_alpha, ThemeBridge, DANGER_HOVER_BG_ALPHA, SELECTED_BG_ALPHA,
+    SELECTED_BORDER_ALPHA,
 };
 pub use crate::ui::toggle_widget::{toggle_switch, toggle_thumb_color, toggle_track_color};
 
@@ -55,7 +56,11 @@ fn render_segment_button(
     let p = &theme.palette;
     let (fill, stroke, text_color) = if selected {
         let bg = blend_over(with_alpha(p.primary, SELECTED_BG_ALPHA), p.surface);
-        (bg, Stroke::new(theme.config.layout.stroke_width, p.primary), p.primary)
+        let border = Stroke::new(
+            theme.config.layout.stroke_width,
+            with_alpha(p.primary, SELECTED_BORDER_ALPHA),
+        );
+        (bg, border, p.text_primary)
     } else {
         (Color32::TRANSPARENT, Stroke::NONE, p.text_muted)
     };
@@ -95,7 +100,11 @@ pub fn header_icon_button(
     } else {
         Color32::TRANSPARENT
     };
-    let stroke = if active { Stroke::new(layout.stroke_width, p.primary) } else { Stroke::NONE };
+    let stroke = if active {
+        Stroke::new(layout.stroke_width, with_alpha(p.primary, SELECTED_BORDER_ALPHA))
+    } else {
+        Stroke::NONE
+    };
     let img = tinted_icon_with_alt(icon, layout.icon_sm, tint, tooltip);
     let btn = Button::image(img)
         .min_size(Vec2::splat(layout.flyout_icon_btn_size))

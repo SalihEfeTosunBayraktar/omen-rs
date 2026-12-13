@@ -101,6 +101,10 @@ fn dispatch_curve_or_write_action(
     action: UiAction,
 ) {
     match action {
+        UiAction::ToggleCurveChart => {
+            state.toggle_curve_chart_expanded();
+            state.persist_quick_change();
+        }
         UiAction::CurveEdited => auto_save_and_apply_curve(state, worker),
         UiAction::SelectCurvePreset(preset) => {
             state.select_curve_preset(preset);

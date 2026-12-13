@@ -8,6 +8,7 @@ use crate::ui::widgets::toggle_switch;
 
 const MAIN_FOOTER_ID: &str = "omen_flyout_footer";
 const SETTINGS_FOOTER_ID: &str = "omen_flyout_settings_footer";
+const LOW_BATTERY_PCT: u8 = 25;
 
 // Klavye arka ışığı anahtarının bir sonraki hedef durumunu hesaplar / Computes next backlight state
 pub fn next_backlight_state(current: Option<bool>) -> bool {
@@ -113,10 +114,17 @@ fn render_battery_status(ui: &mut Ui, state: &UiState, theme: &ThemeBridge) {
         return;
     };
     let power = &snap.telemetry.power;
-    let (src_key, accent) = match power.source {
-        PowerSource::Ac => ("flyout.power_ac", theme.palette.success),
-        PowerSource::Battery => ("flyout.power_battery", theme.palette.warning),
-        PowerSource::Unknown => ("probe.power_unknown", theme.palette.text_muted),
+    let src_key = match power.source {
+        PowerSource::Ac => "flyout.power_ac",
+        PowerSource::Battery => "flyout.power_battery",
+        PowerSource::Unknown => "probe.power_unknown",
+    };
+    let is_low_battery = power.source == PowerSource::Battery
+        && power.battery_percent.is_some_and(|pct| pct <= LOW_BATTERY_PCT);
+    let (icon_color, text_color) = if is_low_battery {
+        (theme.palette.warning, theme.palette.warning)
+    } else {
+        (theme.palette.text_muted, theme.palette.text_primary)
     };
     let pct = power
         .battery_percent
@@ -128,12 +136,11 @@ fn render_battery_status(ui: &mut Ui, state: &UiState, theme: &ThemeBridge) {
             RichText::new(text)
                 .size(theme.config.typography.caption)
                 .monospace()
-                .color(accent)
-                .strong(),
+                .color(text_color),
         )
         .truncate(),
     );
-    ui.add(tinted_icon(IconId::Battery, theme.config.layout.icon_sm, accent));
+    ui.add(tinted_icon(IconId::Battery, theme.config.layout.icon_sm, icon_color));
 }
 
 fn paint_top_hairline(ui: &Ui, theme: &ThemeBridge) {

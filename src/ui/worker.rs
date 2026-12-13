@@ -151,16 +151,18 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> WorkerRunne
             &mut self.service, &self.config, &cmd, self.last_temp_pair, self.elevated, now,
         ) {
             match res {
-                Ok(Some(key)) => self.emit_ok_and_refresh(key, now),
-                Ok(None) => {}
+                Ok(true) => self.refresh_after_write(now),
+                Ok(false) => {}
                 Err(err) => self.emit_error(&err),
             }
             return;
         }
-        if let Some(fb) = dispatch_coexistence_command(
+        if let Some(maybe_err) = dispatch_coexistence_command(
             &mut self.service, self.terminator.as_deref(), &cmd, self.elevated,
         ) {
-            let _ = self.evt_tx.send(WorkerEvent::CommandResult(fb));
+            if let Some(fb) = maybe_err {
+                let _ = self.evt_tx.send(WorkerEvent::CommandResult(fb));
+            }
             self.service.invalidate_coexistence_cache();
             self.emit_snapshot_at(now);
             return;
@@ -176,21 +178,20 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> WorkerRunne
         };
         let Some(result) = run_write_command(&mut self.service, cmd, self.on_battery) else { return };
         match result {
-            Ok(key) => {
+            Ok(()) => {
                 if let Some(profile) = selected_profile { self.last_selected_profile = Some(profile); }
                 if is_fan_mode {
                     self.curve_state.reset_evaluator();
                     let mode = self.service.controller().active_mode();
                     self.service.watchdog_mut().notify_mode_changed(mode, now);
                 }
-                self.emit_ok_and_refresh(key, now);
+                self.refresh_after_write(now);
             }
             Err(err) => self.emit_error(&err),
         }
     }
 
-    fn emit_ok_and_refresh(&mut self, key: &str, now: Instant) {
-        let _ = self.evt_tx.send(WorkerEvent::CommandResult(ActionFeedback::ok(key, None, FeedbackOrigin::General)));
+    fn refresh_after_write(&mut self, now: Instant) {
         self.service.invalidate_poll_caches();
         self.emit_snapshot_at(now);
     }

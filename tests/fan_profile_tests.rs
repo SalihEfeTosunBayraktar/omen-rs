@@ -170,7 +170,7 @@ fn ui_state_profile_create_select_and_update_round_trip() {
     state.fan_curve = custom_curve(10, 5, FanCurveSensor::Gpu);
     let p1 = state.create_fan_profile("Gece Oyunu").expect("create p1");
     assert_eq!(state.active_fan_profile().map(|p| p.id.as_str()), Some(p1.id.as_str()));
-    assert_eq!(state.feedback.as_ref().map(|f| f.message_key.as_str()), Some("profile.feedback_created"));
+    assert!(state.feedback.is_none(), "routine profile creation must not emit success toast");
 
     state.fan_curve = custom_curve(0, 2, FanCurveSensor::Cpu);
     state.create_fan_profile("Sessiz Ders").expect("create p2");

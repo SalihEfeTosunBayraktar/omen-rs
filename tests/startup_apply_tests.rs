@@ -101,9 +101,10 @@ fn worker_auto_applies_saved_manual_and_profile_once_on_first_elevated_tick() {
         FanMode::Manual { cpu_level: 32, gpu_level: 34 }
     );
     let events = drain(&evt_rx);
-    assert!(events.iter().any(|e| {
-        matches!(e, WorkerEvent::CommandResult(fb) if !fb.is_error && fb.message_key == "feedback.startup_applied")
-    }));
+    assert!(
+        events.iter().all(|e| !matches!(e, WorkerEvent::CommandResult(_))),
+        "routine startup auto-apply must not emit success toast"
+    );
 
     // İkinci adımda tekrar uygulanmamalı / One-shot: second tick must not re-apply startup
     runner.service().controller().bios().clear_calls();
@@ -123,9 +124,7 @@ fn worker_auto_applies_saved_curve_and_skips_when_safe_mode_or_disabled() {
     let (mut curve_runner, rx_curve) = build_runner(&cfg, false, true, curve_startup.clone());
     curve_runner.tick_at(Instant::now());
     assert!(matches!(curve_runner.service().controller().active_mode(), FanMode::Curve { .. }));
-    assert!(drain(&rx_curve).iter().any(|e| {
-        matches!(e, WorkerEvent::CommandResult(fb) if !fb.is_error && fb.message_key == "feedback.startup_applied")
-    }));
+    assert!(drain(&rx_curve).iter().all(|e| !matches!(e, WorkerEvent::CommandResult(_))));
 
     // Güvenli mod etkinken açılış yazması atlanmalı / Safe mode must skip startup auto-apply
     let (mut safe_runner, rx_safe) = build_runner(&cfg, true, true, curve_startup.clone());

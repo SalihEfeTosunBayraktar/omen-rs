@@ -103,6 +103,7 @@ fn user_settings_persists_and_clamps_refresh_interval() {
         auto_apply_on_startup: true,
         saved_thermal_profile: ThermalProfile::Balanced,
         active_fan_profile_id: None,
+        curve_chart_expanded: false,
         saved_fan_mode: SavedFanMode::Auto,
         fan_curve: bundle.app.fan_curve.default_curve(),
         saved_fan_profiles: Vec::new(),

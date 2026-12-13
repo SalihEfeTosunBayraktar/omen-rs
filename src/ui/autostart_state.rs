@@ -1,5 +1,5 @@
 use crate::service::AutostartService;
-use crate::ui::state::{err_feedback, ok_feedback, UiState};
+use crate::ui::state::{err_feedback, UiState};
 
 // Uygulama açılışında salt okunur Görev Zamanlayıcı servisini kurar / Initializes Task Scheduler autostart
 pub fn init_autostart_service(state: &mut UiState) -> Option<AutostartService> {
@@ -31,12 +31,7 @@ impl UiState {
         }
         self.bundle.user_settings.autostart_enabled = enabled;
         self.draft_settings.autostart_enabled = enabled;
-        let ok_key = if enabled {
-            "settings.autostart_enabled_ok"
-        } else {
-            "settings.autostart_disabled_ok"
-        };
-        self.persist_autostart_choice(ok_key)
+        self.persist_autostart_choice()
     }
 
     // Gizli başlatma tercihini kaydeder; otomatik başlatma açıksa kayıt defterini de yeniler / Updates flag
@@ -55,7 +50,7 @@ impl UiState {
         }
         self.bundle.user_settings.start_minimized = minimized;
         self.draft_settings.start_minimized = minimized;
-        self.persist_autostart_choice("settings.autostart_updated_ok")
+        self.persist_autostart_choice()
     }
 
     // Ayarları varsayılana döndürürken gerekiyorsa otomatik başlatma kaydını temizler / Resets with registry sync
@@ -77,10 +72,10 @@ impl UiState {
         self.reset_settings_to_defaults()
     }
 
-    fn persist_autostart_choice(&mut self, ok_key: &str) -> Result<(), String> {
+    fn persist_autostart_choice(&mut self) -> Result<(), String> {
         match self.bundle.save_user_settings() {
             Ok(()) => {
-                self.settings_feedback = Some(ok_feedback(ok_key));
+                self.settings_feedback = None;
                 Ok(())
             }
             Err(err) => {

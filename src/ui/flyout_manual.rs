@@ -130,12 +130,12 @@ fn render_axis_slider(
     bounds: (u8, u8),
 ) -> bool {
     let rpm_mult = state.bundle.app.wmi.rpm_multiplier;
-    let (icon, accent, key, level) = match axis {
-        ManualFanAxis::Cpu => (IconId::Cpu, theme.palette.chart_cpu, "flyout.cpu_fan", &mut state.manual_cpu_level),
-        ManualFanAxis::Gpu => (IconId::Gpu, theme.palette.chart_gpu, "flyout.gpu_fan", &mut state.manual_gpu_level),
+    let (icon, key, level) = match axis {
+        ManualFanAxis::Cpu => (IconId::Cpu, "flyout.cpu_fan", &mut state.manual_cpu_level),
+        ManualFanAxis::Gpu => (IconId::Gpu, "flyout.gpu_fan", &mut state.manual_gpu_level),
     };
     let label = state.bundle.i18n.text(&state.bundle.user_settings.language, key);
-    let (changed, commit) = render_fan_slider_row(ui, theme, icon, accent, label, level, bounds, rpm_mult);
+    let (changed, commit) = render_fan_slider_row(ui, theme, icon, label, level, bounds, rpm_mult);
     if changed {
         sync_manual_fan_levels(
             &mut state.manual_cpu_level,
@@ -154,7 +154,6 @@ fn render_fan_slider_row(
     ui: &mut Ui,
     theme: &ThemeBridge,
     icon: IconId,
-    accent: egui::Color32,
     label: &str,
     level: &mut u8,
     bounds: (u8, u8),
@@ -163,7 +162,7 @@ fn render_fan_slider_row(
     let rpm = u32::from(*level) * rpm_mult;
     let body = theme.config.typography.body;
     ui.horizontal(|ui| {
-        ui.add(tinted_icon(icon, ROW_ICON_SIZE, accent));
+        ui.add(tinted_icon(icon, ROW_ICON_SIZE, theme.palette.text_muted));
         ui.add(Label::new(RichText::new(label).size(body).color(theme.palette.text_primary)).truncate());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.label(RichText::new(format!("~{rpm} RPM")).size(body).monospace().color(theme.palette.text_primary).strong());

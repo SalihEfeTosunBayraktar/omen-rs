@@ -42,7 +42,13 @@ impl OmenApp {
         let autostart = init_autostart_service(&mut state);
         let tray = TrayBridge::new_for_launch(&state, ctx, launch.screenshot_path.is_none(), launch.start_minimized);
         let worker = spawn_worker_for_launch(&state, &tray, ctx, launch.screenshot_path.is_some());
-        let last_flyout_size = target_flyout_size(state.active_tab, state.active_fan_mode, false, &theme.config.layout);
+        let last_flyout_size = target_flyout_size(
+            state.active_tab,
+            state.active_fan_mode,
+            state.bundle.user_settings.curve_chart_expanded,
+            false,
+            &theme.config.layout,
+        );
         Self { state, theme, worker, tray, autostart, capture: launch.screenshot_path.map(ScreenshotCapture::new), last_flyout_size }
     }
 
@@ -71,7 +77,9 @@ impl OmenApp {
             }
         });
         if escape_pressed && !self.state.screenshot_mode {
-            if self.state.active_tab == NavTab::Settings {
+            if self.state.profile_ui.is_editing() {
+                self.state.profile_ui.cancel_editing();
+            } else if self.state.active_tab == NavTab::Settings {
                 actions.push(UiAction::SelectTab(NavTab::Main));
             } else {
                 self.tray.hide_to_tray(ctx, &self.worker);
@@ -96,6 +104,7 @@ impl OmenApp {
         let target = target_flyout_size(
             self.state.active_tab,
             self.state.active_fan_mode,
+            self.state.bundle.user_settings.curve_chart_expanded,
             self.state.has_main_banner(),
             &self.theme.config.layout,
         );
@@ -188,6 +197,10 @@ fn build_initial_state(bundle: ConfigBundle, launch: &LaunchOptions) -> UiState 
             if let FanMode::Manual { cpu_level, gpu_level } = mode {
                 state.manual_cpu_level = cpu_level;
                 state.manual_gpu_level = gpu_level;
+            }
+            if matches!(mode, FanMode::Curve { .. }) {
+                state.bundle.user_settings.curve_chart_expanded = true;
+                state.draft_settings.curve_chart_expanded = true;
             }
         }
     }

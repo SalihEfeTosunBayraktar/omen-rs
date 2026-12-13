@@ -92,13 +92,14 @@ impl UiState {
         self.snapshot.as_ref().is_some_and(|s| s.coexistence.conflict_detected)
     }
 
-    // Ana görünümde koşullu uyarı veya geri bildirim şeridi görünürlüğünü bildirir / Checks active banner
+    // Ana görünümde koşullu uyarı veya hata şeridi görünürlüğünü bildirir / Checks active error/alert banner
     pub fn has_main_banner(&self) -> bool {
         let guard_triggered = self.snapshot.as_ref().is_some_and(|s| {
             matches!(s.thermal_guard_status, ThermalGuardStatus::Triggered { .. })
         });
         let non_admin = self.snapshot.is_some() && !self.elevated;
-        guard_triggered || non_admin || self.pending_ogh_action.is_some() || self.feedback.is_some()
+        let has_error = self.feedback.as_ref().is_some_and(|f| f.is_error);
+        guard_triggered || non_admin || self.pending_ogh_action.is_some() || has_error
     }
 
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
@@ -178,7 +179,11 @@ impl UiState {
                 self.manual_gpu_level = self.manual_gpu_level.clamp(min, max);
                 self.clear_resolved_feedback();
             }
-            WorkerEvent::CommandResult(fb) => self.feedback = Some(fb),
+            WorkerEvent::CommandResult(fb) => {
+                if fb.is_error {
+                    self.feedback = Some(fb);
+                }
+            }
         }
     }
 
@@ -234,14 +239,6 @@ impl UiState {
     pub fn cancel_pending_ogh_action(&mut self) {
         self.pending_ogh_action = None;
     }
-}
-
-pub(crate) fn ok_feedback(key: &str) -> ActionFeedback {
-    ActionFeedback::ok(key, None, FeedbackOrigin::General)
-}
-
-pub(crate) fn ok_feedback_with_detail(key: &str, detail: Option<String>) -> ActionFeedback {
-    ActionFeedback::ok(key, detail, FeedbackOrigin::General)
 }
 
 pub(crate) fn err_feedback(key: &str, detail: Option<String>) -> ActionFeedback {

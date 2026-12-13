@@ -39,7 +39,7 @@ fn render_ogh_header(
 ) {
     let p = &theme.palette;
     ui.horizontal(|ui| {
-        ui.add(tinted_icon(IconId::Memory, theme.config.layout.icon_sm, p.primary));
+        ui.add(tinted_icon(IconId::Memory, theme.config.layout.icon_sm, p.text_muted));
         ui.label(
             RichText::new(state.text("coexistence.section_title"))
                 .size(theme.config.typography.caption)
@@ -54,7 +54,7 @@ fn render_ogh_header(
                     actions.push(UiAction::TerminateConflictingOgh);
                 }
             } else {
-                status_pill(ui, theme, IconId::Shield, state.text("coexistence.status_clean"), p.success);
+                status_pill(ui, theme, IconId::Shield, state.text("coexistence.status_clean"), p.text_muted);
             }
         });
     });
@@ -76,17 +76,16 @@ fn render_compact_ram_bars(
     } else {
         format!("{ogh_mb:.1} MB")
     };
-    render_bar_row(ui, theme, state.text("header.self_ram"), &self_val, (self_mb / max_mb) as f32, p.secondary);
+    render_bar_row(ui, theme, state.text("header.self_ram"), &self_val, (self_mb / max_mb) as f32, p.primary);
     ui.add_space(theme.config.spacing.xs);
-    render_bar_row(ui, theme, state.text("coexistence.ogh_short"), &ogh_val, (ogh_mb / max_mb) as f32, p.warning);
+    render_bar_row(ui, theme, state.text("coexistence.ogh_short"), &ogh_val, (ogh_mb / max_mb) as f32, p.text_muted);
     if ogh_mb > self_mb {
         let saved = ogh_mb - self_mb;
         ui.add_space(theme.config.spacing.xs);
         ui.label(
             RichText::new(format!("{}: {saved:.1} MB", state.text("coexistence.ram_savings")))
                 .size(theme.config.typography.caption)
-                .color(p.success)
-                .strong(),
+                .color(p.text_muted),
         );
     }
 }
@@ -124,9 +123,11 @@ fn render_compact_process_list(
         );
         return;
     }
-    for proc_item in &stats.processes {
+    for (idx, proc_item) in stats.processes.iter().enumerate() {
+        if idx > 0 {
+            ui.add_space(theme.config.spacing.xs);
+        }
         render_compact_process_row(ui, state, theme, proc_item, actions);
-        ui.add_space(theme.config.spacing.xs);
     }
 }
 
@@ -162,7 +163,7 @@ fn render_process_meta(
     let (badge_key, badge_color) = if proc_item.is_conflict {
         ("coexistence.badge_conflict", p.warning)
     } else {
-        ("coexistence.badge_passive", p.secondary)
+        ("coexistence.badge_passive", p.text_muted)
     };
     let ram = if proc_item.working_set_mb > 0.0 {
         format!("{:.1} MB", proc_item.working_set_mb)

@@ -1,7 +1,7 @@
 use crate::config::UserSettings;
 use crate::model::hardware::SavedFanMode;
 use crate::ui::profile_state::ProfileBarState;
-use crate::ui::state::{err_feedback, ok_feedback, UiState, WorkerCommand};
+use crate::ui::state::{err_feedback, UiState, WorkerCommand};
 
 impl UiState {
     // Hızlı tema/dil/güvenli mod değişikliklerini kalıcı kaydeder / Persists quick UI preference changes
@@ -9,11 +9,18 @@ impl UiState {
         let _ = self.bundle.save_user_settings();
     }
 
+    // Eğri grafiği genişletme durumunu değiştirir / Toggles curve graph expanded preference
+    pub fn toggle_curve_chart_expanded(&mut self) {
+        let next = !self.bundle.user_settings.curve_chart_expanded;
+        self.bundle.user_settings.curve_chart_expanded = next;
+        self.draft_settings.curve_chart_expanded = next;
+    }
+
     // Açılışta otomatik uygulama tercihini hemen kaydeder / Persists auto-apply startup toggle immediately
     pub fn set_auto_apply_on_startup(&mut self, enabled: bool) -> Result<(), String> {
         self.bundle.user_settings.auto_apply_on_startup = enabled;
         self.draft_settings.auto_apply_on_startup = enabled;
-        self.persist_settings("settings.saved").map(|_| ())
+        self.persist_settings().map(|_| ())
     }
 
     // OGH çakışma onayı tercihini hemen kaydeder / Persists OGH override confirmation toggle immediately
@@ -23,7 +30,7 @@ impl UiState {
         if !enabled {
             self.pending_ogh_action = None;
         }
-        self.persist_settings("settings.saved").map(|_| ())
+        self.persist_settings().map(|_| ())
     }
 
     // Yenileme aralığını sınırlandırıp hemen kaydeder / Clamps and persists refresh interval immediately
@@ -32,7 +39,7 @@ impl UiState {
         let clamped = refresh_ms.clamp(polling.min_refresh_ms, polling.max_refresh_ms);
         self.bundle.user_settings.refresh_ms = clamped;
         self.draft_settings.refresh_ms = clamped;
-        self.persist_settings("settings.saved")
+        self.persist_settings()
     }
 
     // Uygulanan termal profil veya fan modunu user_settings.toml'a kalıcı yazar / Persists applied mode
@@ -99,7 +106,7 @@ impl UiState {
             self.theme_dirty = true;
         }
         self.clear_resolved_feedback();
-        self.persist_settings("settings.saved")
+        self.persist_settings()
     }
 
     // Kullanıcı ayarlarını app.toml varsayılanlarına döndürür / Resets user settings to defaults
@@ -115,13 +122,13 @@ impl UiState {
         self.profile_ui = ProfileBarState::default();
         self.theme_dirty = true;
         self.clear_resolved_feedback();
-        self.persist_settings("settings.reset_done")
+        self.persist_settings()
     }
 
-    fn persist_settings(&mut self, ok_key: &str) -> Result<u64, String> {
+    fn persist_settings(&mut self) -> Result<u64, String> {
         match self.bundle.save_user_settings() {
             Ok(()) => {
-                self.settings_feedback = Some(ok_feedback(ok_key));
+                self.settings_feedback = None;
                 Ok(self.bundle.user_settings.refresh_ms)
             }
             Err(err) => {

@@ -7,7 +7,6 @@ pub mod color_utils;
 pub mod curve_canvas;
 pub mod curve_painter;
 pub mod flyout_curve;
-pub mod flyout_curve_grid;
 pub mod flyout_dismiss;
 pub mod flyout_footer;
 pub mod flyout_geometry;
@@ -144,7 +143,14 @@ fn build_viewport(bundle: &ConfigBundle, launch: &LaunchOptions) -> ViewportBuil
         .screenshot_preview
         .filter(|_| screenshot_mode)
         .map_or(FanMode::Auto, ScreenshotPreviewMode::to_fan_mode);
-    let (init_w, init_h) = target_flyout_size(init_tab, init_mode, false, layout);
+    let init_curve_expanded = if screenshot_mode
+        && launch.screenshot_preview == Some(ScreenshotPreviewMode::Curve)
+    {
+        true
+    } else {
+        bundle.user_settings.curve_chart_expanded
+    };
+    let (init_w, init_h) = target_flyout_size(init_tab, init_mode, init_curve_expanded, false, layout);
     let mut viewport = ViewportBuilder::default()
         .with_decorations(false)
         .with_resizable(false)

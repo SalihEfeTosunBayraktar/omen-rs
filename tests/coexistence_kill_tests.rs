@@ -153,7 +153,7 @@ fn ui_state_auto_clears_pending_ogh_and_resolved_warning_banners() {
         state.ingest_event(WorkerEvent::Snapshot(Box::new(clean_snap.clone())));
         assert!(state.feedback.is_none(), "origin {origin:?} should auto-clear when resolved");
     }
-    state.feedback = Some(ActionFeedback::ok("coexistence.feedback_terminated_all", None, FeedbackOrigin::Termination));
+    state.feedback = Some(ActionFeedback::err("coexistence.feedback_terminate_failed", None, FeedbackOrigin::Termination));
     state.ingest_event(WorkerEvent::Snapshot(Box::new(clean_snap)));
     assert!(state.feedback.is_some());
 }
@@ -193,7 +193,7 @@ fn worker_termination_enforces_allowlist_and_kills_conflicts_only() {
     runner.handle_command_at(WorkerCommand::TerminateConflictingOgh, t0 + Duration::from_millis(50));
     assert_eq!(term.terminated_pids(), vec![202, 303]);
     let events = drain(&rx);
-    assert!(has_feedback(&events, false, "coexistence.feedback_terminated_all", None));
+    assert!(events.iter().all(|e| !matches!(e, WorkerEvent::CommandResult(_))));
     assert!(events.iter().any(|e| {
         matches!(e, WorkerEvent::Snapshot(s) if !s.monitor.coexistence.conflict_detected && s.monitor.coexistence.passive_count() == 1)
     }));
@@ -212,7 +212,7 @@ fn worker_single_termination_handles_access_denied_and_success() {
     runner.handle_command_at(WorkerCommand::TerminateOghProcess { pid: 202, name: "OMENOverlay.exe".into() }, t0 + Duration::from_millis(50));
     assert_eq!(term.terminated_pids(), vec![202]);
     let events = drain(&rx);
-    assert!(has_feedback(&events, false, "coexistence.feedback_terminated_one", None));
+    assert!(events.iter().all(|e| !matches!(e, WorkerEvent::CommandResult(_))));
     assert!(events.iter().any(|e| matches!(e, WorkerEvent::Snapshot(s) if !s.monitor.coexistence.conflict_detected)));
 }
 

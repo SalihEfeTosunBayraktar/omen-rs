@@ -85,6 +85,7 @@ pub enum UiAction {
     ApplyFanAuto,
     ApplyFanManual { cpu_level: u8, gpu_level: u8 },
     ApplyFanCurve,
+    ToggleCurveChart,
     CurveEdited,
     SelectCurvePreset(FanCurvePresetId),
     CreateFanProfile(String),

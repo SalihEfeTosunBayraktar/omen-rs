@@ -132,7 +132,8 @@ fn flyout_config_and_layout_tokens_load_and_validate() {
     assert_eq!(layout.flyout_header_height, 38.0);
     assert_eq!(layout.flyout_height_compact, 326.0);
     assert_eq!(layout.flyout_height_manual, 416.0);
-    assert_eq!(layout.flyout_height_curve, 622.0);
+    assert_eq!(layout.flyout_height_curve_collapsed, 368.0);
+    assert_eq!(layout.flyout_height_curve, 558.0);
     assert_eq!(layout.flyout_height_settings, 690.0);
     assert_eq!(layout.flyout_banner_extra_px, 46.0);
 

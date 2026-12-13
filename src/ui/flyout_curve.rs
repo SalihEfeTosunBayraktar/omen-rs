@@ -5,13 +5,15 @@ use crate::service::curve_evaluator::{
     estimate_rpm_for_pct, evaluate_speed_pct, is_zero_rpm_allowed,
 };
 use crate::ui::curve_canvas::render_curve_canvas;
-use crate::ui::flyout_curve_grid::render_stepper_grid;
+use crate::ui::icons::IconId;
 use crate::ui::profile_bar::render_profile_bar;
 use crate::ui::state::{UiAction, UiState};
-use crate::ui::theme_bridge::{blend_over, with_alpha, ThemeBridge, SELECTED_BG_ALPHA};
-use crate::ui::widgets::segmented_bar;
+use crate::ui::theme_bridge::{
+    blend_over, with_alpha, ThemeBridge, SELECTED_BG_ALPHA, SELECTED_BORDER_ALPHA,
+};
+use crate::ui::widgets::{header_icon_button, segmented_bar};
 
-// 404px açılır pencereye uyarlanmış kompakt özel fan eğrisi düzenleyici / Compact 404px fan curve editor
+// 404px açılır pencereye uyarlanmış daraltılabilir özel fan eğrisi düzenleyici / Collapsible fan curve card
 pub fn render_curve_panel(
     ui: &mut Ui,
     state: &mut UiState,
@@ -19,31 +21,37 @@ pub fn render_curve_panel(
     actions: &mut Vec<UiAction>,
 ) {
     let title = state.text("curve.section_title").to_string();
-    let (live_text, live_accent) = build_live_badge(state, theme);
+    let toggle_tip = state.text("a11y.curve_toggle_graph").to_string();
+    let live_text = build_live_readout(state);
+    let expanded = state.bundle.user_settings.curve_chart_expanded;
 
     theme.card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
-        render_curve_header(ui, theme, &title, &live_text, live_accent);
-        ui.add_space(theme.config.spacing.xs);
-        render_profile_bar(ui, state, theme, actions);
+        render_curve_header(ui, theme, &title, &live_text, &toggle_tip, expanded, actions);
         ui.add_space(theme.config.spacing.xs);
         render_preset_row(ui, state, theme, actions);
         ui.add_space(theme.config.spacing.xs);
-        render_sensor_and_hysteresis_row(ui, state, theme, actions);
-        ui.add_space(theme.config.spacing.xs);
-        render_curve_canvas(ui, state, theme, actions);
-        ui.add_space(theme.config.spacing.xs);
-        render_stepper_grid(ui, state, theme, actions);
+        render_profile_bar(ui, state, theme, actions);
+        if expanded {
+            ui.add_space(theme.config.spacing.xs);
+            render_sensor_and_hysteresis_row(ui, state, theme, actions);
+            ui.add_space(theme.config.spacing.xs);
+            render_curve_canvas(ui, state, theme, actions);
+        }
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_curve_header(
     ui: &mut Ui,
     theme: &ThemeBridge,
     title: &str,
     live_text: &str,
-    live_accent: egui::Color32,
+    toggle_tip: &str,
+    expanded: bool,
+    actions: &mut Vec<UiAction>,
 ) {
+    let chevron = if expanded { IconId::ChevronUp } else { IconId::ChevronDown };
     ui.horizontal(|ui| {
         ui.add(
             Label::new(
@@ -55,13 +63,16 @@ fn render_curve_header(
             .truncate(),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = theme.config.spacing.xs;
+            if header_icon_button(ui, theme, chevron, toggle_tip, false, false).clicked() {
+                actions.push(UiAction::ToggleCurveChart);
+            }
             ui.add(
                 Label::new(
                     RichText::new(live_text)
                         .size(theme.config.typography.caption)
                         .monospace()
-                        .color(live_accent)
-                        .strong(),
+                        .color(theme.palette.text_muted),
                 )
                 .truncate(),
             );
@@ -69,9 +80,9 @@ fn render_curve_header(
     });
 }
 
-fn build_live_badge(state: &UiState, theme: &ThemeBridge) -> (String, egui::Color32) {
+fn build_live_readout(state: &UiState) -> String {
     let Some(temp_c) = state.live_curve_temp() else {
-        return (state.text("common.unavailable").to_string(), theme.palette.text_muted);
+        return state.text("common.unavailable").to_string();
     };
     let pct = evaluate_speed_pct(&state.fan_curve, temp_c);
     let bounds = state.fan_bounds();
@@ -86,7 +97,7 @@ fn build_live_badge(state: &UiState, theme: &ThemeBridge) -> (String, egui::Colo
         allow_zero,
         state.bundle.app.wmi.rpm_multiplier,
     );
-    (format!("{:.0}°C → {pct}% (~{rpm})", temp_c), theme.palette.chart_fan)
+    format!("{:.0}°C → {pct}% (~{rpm})", temp_c)
 }
 
 fn render_preset_row(
@@ -135,14 +146,16 @@ fn render_sensor_selector(
 ) {
     let p = &theme.palette;
     let cap = theme.config.typography.caption;
+    let stroke_w = theme.config.layout.stroke_width;
     for sensor in FanCurveSensor::ALL {
         let selected = state.fan_curve.sensor == sensor;
         let text = state.text(sensor_short_key(sensor)).to_string();
         let (fill, stroke, fg) = if selected {
             let bg = blend_over(with_alpha(p.primary, SELECTED_BG_ALPHA), p.surface);
-            (bg, Stroke::new(theme.config.layout.stroke_width, p.primary), p.primary)
+            let border = Stroke::new(stroke_w, with_alpha(p.primary, SELECTED_BORDER_ALPHA));
+            (bg, border, p.text_primary)
         } else {
-            (Color32::TRANSPARENT, Stroke::new(theme.config.layout.stroke_width, p.border), p.text_muted)
+            (Color32::TRANSPARENT, Stroke::new(stroke_w, p.border), p.text_muted)
         };
         let mut rt = RichText::new(text).size(cap).color(fg);
         if selected {
@@ -172,7 +185,7 @@ fn render_hysteresis_stepper(
     let hyst_hint = state.text("curve.hysteresis_hint").to_string();
     ui.spacing_mut().item_spacing.x = theme.config.spacing.xs;
     if ui
-        .add_enabled(state.fan_curve.hysteresis_c < max_h, egui::Button::new("+"))
+        .add_enabled(state.fan_curve.hysteresis_c < max_h, Button::new("+"))
         .on_hover_text(&inc_tip)
         .clicked()
     {
@@ -188,7 +201,7 @@ fn render_hysteresis_stepper(
     )
     .on_hover_text(&hyst_hint);
     if ui
-        .add_enabled(state.fan_curve.hysteresis_c > min_h, egui::Button::new("-"))
+        .add_enabled(state.fan_curve.hysteresis_c > min_h, Button::new("-"))
         .on_hover_text(&dec_tip)
         .clicked()
     {

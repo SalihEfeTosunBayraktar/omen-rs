@@ -11,10 +11,11 @@ pub struct WorkArea {
     pub bottom: i32,
 }
 
-// Aktif görünüm, fan modu ve uyarı şeridine göre açılır pencere boyutunu hesaplar / Computes target flyout size
+// Aktif görünüm, fan modu, grafik durumu ve uyarı şeridine göre pencere boyutunu hesaplar / Computes target flyout size
 pub fn target_flyout_size(
     tab: NavTab,
     mode: FanMode,
+    curve_expanded: bool,
     has_banner: bool,
     layout: &LayoutTokens,
 ) -> (f32, f32) {
@@ -28,7 +29,14 @@ pub fn target_flyout_size(
         NavTab::Main => match mode {
             FanMode::Auto | FanMode::MaxFan => layout.flyout_height_compact + banner_extra,
             FanMode::Manual { .. } => layout.flyout_height_manual + banner_extra,
-            FanMode::Curve { .. } => layout.flyout_height_curve + banner_extra,
+            FanMode::Curve { .. } => {
+                let base = if curve_expanded {
+                    layout.flyout_height_curve
+                } else {
+                    layout.flyout_height_curve_collapsed
+                };
+                base + banner_extra
+            }
         },
     };
     (layout.flyout_width, height)

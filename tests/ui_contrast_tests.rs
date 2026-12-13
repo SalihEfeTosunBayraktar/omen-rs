@@ -109,7 +109,8 @@ fn assert_theme_contrast_matrix(theme: &ThemeConfig, theme_name: &str) {
     assert_contrast(theme_name, "strong_text_card", visuals.strong_text_color(), p.card);
     assert_contrast(theme_name, "strong_text_surface", visuals.strong_text_color(), p.surface);
     let seg_sel_bg = blend_over(with_alpha(p.primary, SELECTED_BG_ALPHA), p.surface);
-    assert_contrast(theme_name, "segment_selected", p.primary, seg_sel_bg);
+    assert_contrast(theme_name, "segment_selected_text", p.text_primary, seg_sel_bg);
+    assert_contrast(theme_name, "segment_selected_icon", p.primary, seg_sel_bg);
     let danger_hover_bg = blend_over(with_alpha(p.danger, DANGER_HOVER_BG_ALPHA), p.surface);
     assert_contrast(theme_name, "exit_hover_icon", p.danger, danger_hover_bg);
     assert_contrast(theme_name, "exit_hover_text", p.text_primary, danger_hover_bg);
@@ -204,6 +205,10 @@ fn theme_layout_validation_rejects_invalid_flyout_tokens() {
 
     let mut bundle = load_bundle();
     bundle.theme.layout.flyout_banner_extra_px = 0.0;
+    assert!(bundle.theme.validate().is_err());
+
+    let mut bundle = load_bundle();
+    bundle.theme.layout.flyout_height_curve_collapsed = 0.0;
     assert!(bundle.theme.validate().is_err());
 
     let mut bundle = load_bundle();
