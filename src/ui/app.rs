@@ -42,13 +42,8 @@ impl OmenApp {
         let autostart = init_autostart_service(&mut state);
         let tray = TrayBridge::new_for_launch(&state, ctx, launch.screenshot_path.is_none(), launch.start_minimized);
         let worker = spawn_worker_for_launch(&state, &tray, ctx, launch.screenshot_path.is_some());
-        let last_flyout_size = target_flyout_size(
-            state.active_tab,
-            state.active_fan_mode,
-            state.bundle.user_settings.curve_chart_expanded,
-            false,
-            &theme.config.layout,
-        );
+        let last_flyout_size =
+            target_flyout_size(state.active_tab, state.active_fan_mode, state.bundle.user_settings.curve_chart_expanded, false, &theme.config.layout);
         Self { state, theme, worker, tray, autostart, capture: launch.screenshot_path.map(ScreenshotCapture::new), last_flyout_size }
     }
 
@@ -101,6 +96,9 @@ impl OmenApp {
 
     // Aktif görünüm veya moda göre açılır pencereyi dinamik boyutlandırır ve sağ alta sabitler / Dynamic resize
     fn sync_flyout_size(&mut self, ctx: &egui::Context) {
+        if self.tray.should_skip_repaint_schedule() {
+            return;
+        }
         let target = target_flyout_size(
             self.state.active_tab,
             self.state.active_fan_mode,
@@ -142,6 +140,9 @@ impl OmenApp {
 
     // Geri yükleme patlamasında gecikmesiz, normal akışta yenileme aralığında yeniden boyar / Schedules next repaint
     fn schedule_next_repaint(&mut self, ctx: &egui::Context) {
+        if self.tray.should_skip_repaint_schedule() {
+            return;
+        }
         let burst = self.tray.consume_force_redraw_frame();
         if let Some(cap) = self.capture.as_mut() {
             cap.maybe_request(ctx, self.state.snapshot.is_some());
@@ -165,7 +166,8 @@ fn spawn_worker_for_launch(
     ctx: &egui::Context,
     screenshot_mode: bool,
 ) -> WorkerHandle {
-    let hidden = WorkerHiddenState::new(tray.hidden_flag(), tray.tooltip_updater());
+    let hidden = WorkerHiddenState::from_initial_hidden(tray.is_hidden(), tray.tooltip_updater())
+        .with_main_hwnd(tray.main_hwnd_ref());
     let mut startup_apply = StartupApplyConfig::from_user_settings(&state.bundle.user_settings);
     if screenshot_mode {
         startup_apply.enabled = false;
@@ -179,7 +181,6 @@ fn spawn_worker_for_launch(
         startup_apply,
     );
     tray.set_shutdown_hook(worker.end_session_handback());
-    worker.set_window_hidden(tray.is_hidden());
     worker
 }
 
@@ -212,10 +213,9 @@ impl eframe::App for OmenApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.tray.ensure_main_hwnd(&self.state, ctx);
         self.drain_worker_events();
-        self.tray.process_events(ctx, &mut self.state, &self.worker);
-        self.tray.handle_close_request(ctx, self.state.bundle.user_settings.close_to_tray, &self.worker);
-        self.tray.handle_flyout_auto_hide(ctx, &self.worker, self.state.screenshot_mode);
-        if self.tray.is_hidden() || self.capture.as_mut().is_some_and(|c| c.process_events(ctx)) {
+        if self.tray.handle_frame_lifecycle(ctx, &mut self.state, &self.worker)
+            || self.capture.as_mut().is_some_and(|c| c.process_events(ctx))
+        {
             return;
         }
         self.tray.maybe_trim_startup();

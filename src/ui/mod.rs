@@ -19,6 +19,7 @@ pub(crate) mod flyout_shell;
 pub mod flyout_telemetry;
 pub mod flyout_win32;
 pub mod guard_banner;
+pub mod hide_settle;
 pub mod ico_encoder;
 pub mod icons;
 pub mod profile_bar;

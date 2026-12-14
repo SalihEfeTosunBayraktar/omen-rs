@@ -9,6 +9,11 @@ use omen_rs::ui::flyout_win32::{
     apply_flyout_border_color, apply_flyout_window_style, compute_flyout_origin,
     position_flyout_bottom_right, rgb_to_colorref, scale_logical_to_physical, WorkArea,
 };
+use omen_rs::ui::hide_settle::{
+    is_window_foreground, post_hidden_paint_flush, read_window_thread_cpu_ms,
+    yield_focus_before_hide, HideSettleDecision, HideSettleState, FOCUS_YIELD_TIMEOUT_MS,
+    HIDE_SETTLE_MS,
+};
 use omen_rs::ui::state::{UiState, WorkerHandle};
 use omen_rs::ui::tray::{route_tray_event, TrayEvent};
 use omen_rs::ui::tray_bridge::TrayBridge;
@@ -164,7 +169,10 @@ fn tray_bridge_suppresses_bounce_only_for_tray_click_not_explicit_menu_show() {
 
     let hide = route_tray_event(&mut state, TrayEvent::HideWindow);
     bridge.apply_dispatch(&ctx, &worker, &hide);
-    assert!(bridge.is_hidden());
+    assert!(bridge.is_pending_hide() && !bridge.is_hidden());
+    let settled_at = Instant::now() + Duration::from_millis(HIDE_SETTLE_MS + 5);
+    assert!(bridge.complete_pending_hide_at(&ctx, &worker, settled_at));
+    assert!(bridge.is_hidden() && !bridge.is_pending_hide());
 
     // Anlık sol-tık tepsi sıçraması bastırılır / Immediate tray-click reopen is suppressed
     let tray_click = route_tray_event(&mut state, TrayEvent::ShowFromTrayClick);
@@ -180,10 +188,79 @@ fn tray_bridge_suppresses_bounce_only_for_tray_click_not_explicit_menu_show() {
 }
 
 #[test]
+fn two_phase_hide_arms_pending_cancels_on_show_and_completes_after_settle() {
+    let mut bundle = ConfigLoader::load_from_dir(&config_dir()).expect("config should load");
+    bundle.user_settings = UserSettings::from_defaults(&bundle.app);
+    let mut state = UiState::new(bundle);
+    let ctx = egui::Context::default();
+    let mut bridge = TrayBridge::new(&state, &ctx, false);
+    let (cmd_tx, _cmd_rx) = mpsc::channel();
+    let (_evt_tx, evt_rx) = mpsc::channel();
+    let worker = WorkerHandle::from_channels(cmd_tx, evt_rx, Arc::new(AtomicBool::new(false)));
+
+    assert!(!bridge.is_hidden() && !bridge.is_pending_hide() && !bridge.should_skip_repaint_schedule());
+
+    // Aşama 1: gizleme isteği pending_hide kurar ve repaint planlamasını durdurur / Phase 1 arms pending_hide
+    let hide = route_tray_event(&mut state, TrayEvent::HideWindow);
+    bridge.apply_dispatch(&ctx, &worker, &hide);
+    assert!(bridge.is_pending_hide() && !bridge.is_hidden());
+    assert!(worker.is_window_hidden() && bridge.should_skip_repaint_schedule());
+
+    // Bekleme penceresinde yeniden gösterim pending_hide'ı temizce iptal eder / Show cancels pending_hide
+    let show = route_tray_event(&mut state, TrayEvent::ShowWindow);
+    bridge.apply_dispatch(&ctx, &worker, &show);
+    assert!(!bridge.is_pending_hide() && !bridge.is_hidden());
+    assert!(!worker.is_window_hidden() && !bridge.should_skip_repaint_schedule());
+
+    // Yeniden gizle: süre dolmadan önce beklemede kalır, süre dolunca tamamen gizlenir / Settles into hidden
+    bridge.apply_dispatch(&ctx, &worker, &hide);
+    assert!(bridge.complete_pending_hide_at(&ctx, &worker, Instant::now()));
+    assert!(bridge.is_pending_hide() && !bridge.is_hidden());
+    let after_settle = Instant::now() + Duration::from_millis(HIDE_SETTLE_MS + 5);
+    assert!(bridge.complete_pending_hide_at(&ctx, &worker, after_settle));
+    assert!(!bridge.is_pending_hide() && bridge.is_hidden() && bridge.should_skip_repaint_schedule());
+    assert!(!bridge.complete_pending_hide_at(&ctx, &worker, after_settle));
+}
+
+#[test]
+fn hide_settle_state_waits_for_settle_and_foreground_focus_yield() {
+    let mut settle = HideSettleState::new();
+    let t0 = Instant::now();
+    assert_eq!(settle.evaluate(t0, false), HideSettleDecision::Idle);
+
+    settle.arm(t0);
+    assert!(settle.is_pending());
+    assert!(matches!(
+        settle.evaluate(t0 + Duration::from_millis(HIDE_SETTLE_MS - 1), false),
+        HideSettleDecision::Wait { retry_yield_focus: false, .. }
+    ));
+    // Süre dolsa bile odak hala bizdeyse odak devri beklenir / Waits while foreground until timeout
+    assert!(matches!(
+        settle.evaluate(t0 + Duration::from_millis(HIDE_SETTLE_MS + 10), true),
+        HideSettleDecision::Wait { retry_yield_focus: true, .. }
+    ));
+    assert_eq!(
+        settle.evaluate(t0 + Duration::from_millis(HIDE_SETTLE_MS), false),
+        HideSettleDecision::ReadyToHide
+    );
+    assert_eq!(
+        settle.evaluate(t0 + Duration::from_millis(FOCUS_YIELD_TIMEOUT_MS), true),
+        HideSettleDecision::ReadyToHide
+    );
+    settle.cancel();
+    assert!(!settle.is_pending());
+    assert_eq!(settle.evaluate(t0, false), HideSettleDecision::Idle);
+}
+
+#[test]
 fn flyout_win32_helpers_reject_null_hwnd() {
     assert!(!apply_flyout_window_style(0, (50, 43, 66)));
     assert!(!apply_flyout_border_color(0, (50, 43, 66)));
     assert!(!position_flyout_bottom_right(0, 404, 316, 12));
+    assert!(!is_window_foreground(0));
+    assert!(!yield_focus_before_hide(0));
+    assert!(!post_hidden_paint_flush(0));
+    assert!(read_window_thread_cpu_ms(0).is_none());
 }
 
 #[cfg(windows)]

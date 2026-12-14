@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc};
+use std::time::{Duration, Instant};
 
 use omen_rs::config::{ConfigLoader, UserSettings};
+use omen_rs::ui::hide_settle::HIDE_SETTLE_MS;
 use omen_rs::ui::state::{UiState, WorkerCommand, WorkerHandle};
 use omen_rs::ui::tray::{route_tray_event, TrayEvent};
 use omen_rs::ui::tray_bridge::{resolve_start_minimized, TrayBridge};
@@ -26,10 +28,13 @@ fn tray_bridge_syncs_hidden_flag_and_worker_on_show_hide_exit() {
 
     assert!(!bridge.is_hidden() && !worker.is_window_hidden());
 
-    // Gizleme komutu hem köprüyü hem işçiyi eş zamanlı güncellemelidir / Hide syncs both flags
+    // Gizleme komutu önce pending_hide kurar, durulma sonrası köprüyü gizler / 2-phase hide syncs flags
     let hide_dispatch = route_tray_event(&mut state, TrayEvent::HideWindow);
     bridge.apply_dispatch(&ctx, &worker, &hide_dispatch);
-    assert!(bridge.is_hidden() && worker.is_window_hidden());
+    assert!(bridge.is_pending_hide() && !bridge.is_hidden() && worker.is_window_hidden());
+    let settled = Instant::now() + Duration::from_millis(HIDE_SETTLE_MS + 5);
+    assert!(bridge.complete_pending_hide_at(&ctx, &worker, settled));
+    assert!(bridge.is_hidden() && !bridge.is_pending_hide() && worker.is_window_hidden());
 
     // Gösterme komutu pencereyi açmalı ve RefreshNow göndermelidir / Show clears flag and refreshes
     let show_dispatch = route_tray_event(&mut state, TrayEvent::ShowWindow);
@@ -39,10 +44,12 @@ fn tray_bridge_syncs_hidden_flag_and_worker_on_show_hide_exit() {
 
     // Gizliyken Çıkış bayrağı temizleyerek kapanış döngüsünü açmalıdır / Exit clears hidden state
     bridge.apply_dispatch(&ctx, &worker, &hide_dispatch);
+    let settled2 = Instant::now() + Duration::from_millis(HIDE_SETTLE_MS + 5);
+    assert!(bridge.complete_pending_hide_at(&ctx, &worker, settled2));
     assert!(bridge.is_hidden() && worker.is_window_hidden());
     let exit_dispatch = route_tray_event(&mut state, TrayEvent::Exit);
     bridge.apply_dispatch(&ctx, &worker, &exit_dispatch);
-    assert!(!bridge.is_hidden() && !worker.is_window_hidden());
+    assert!(!bridge.is_hidden() && !bridge.is_pending_hide() && !worker.is_window_hidden());
 }
 
 #[test]

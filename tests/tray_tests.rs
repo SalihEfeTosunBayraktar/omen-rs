@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::AtomicBool;
+use std::sync::{mpsc, Arc};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
 use omen_rs::model::hardware::{FanMode, ThermalProfile};
@@ -10,14 +12,22 @@ use omen_rs::model::telemetry::{
     MonitorSnapshot, PowerSource, PowerTelemetry, SystemTelemetry,
 };
 use omen_rs::model::watchdog::{ThermalGuardStatus, WatchdogState};
-use omen_rs::ui::state::{FeedbackOrigin, NavTab, UiState, WorkerCommand, WorkerEvent, WorkerSnapshot};
+use omen_rs::ui::hide_settle::HIDE_SETTLE_MS;
+use omen_rs::ui::state::{
+    FeedbackOrigin, NavTab, UiState, WorkerCommand, WorkerEvent, WorkerHandle, WorkerSnapshot,
+};
 use omen_rs::ui::tray::{
     encode_tooltip_utf16, format_tray_tooltip, route_tray_event, TrayEvent, TrayLabels,
     MAX_TOOLTIP_UTF16_CHARS, TOOLTIP_BUFFER_LEN,
 };
+use omen_rs::ui::tray_bridge::TrayBridge;
 use omen_rs::ui::tray_icon::{build_tray_icon_rgba, TRAY_ICON_SIZE};
 #[cfg(windows)]
 use omen_rs::ui::tray_icon::TrayHicon;
+use omen_rs::ui::tray_tooltip::{
+    should_flush_hidden_ui_spin, WorkerHiddenState, HIDDEN_UI_SPIN_MAX_GAP_MS,
+    HIDDEN_UI_SPIN_THRESHOLD_MS,
+};
 
 fn config_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("config")
@@ -248,4 +258,56 @@ fn is_emoji_char(ch: char) -> bool {
         cp,
         0x1F300..=0x1FAFF | 0x2600..=0x27BF | 0xFE0E..=0xFE0F | 0x200D
     )
+}
+
+#[test]
+fn should_flush_hidden_ui_spin_detects_busy_loop_and_ignores_idle_or_stale_gaps() {
+    assert_eq!(HIDDEN_UI_SPIN_MAX_GAP_MS, 12_000);
+    let tick = Duration::from_millis(1000);
+    assert!(!should_flush_hidden_ui_spin(None, 500, tick));
+    assert!(!should_flush_hidden_ui_spin(Some(100), 100, tick));
+    assert!(!should_flush_hidden_ui_spin(Some(100), 100 + HIDDEN_UI_SPIN_THRESHOLD_MS - 1, tick));
+    assert!(should_flush_hidden_ui_spin(Some(100), 100 + HIDDEN_UI_SPIN_THRESHOLD_MS, tick));
+    assert!(should_flush_hidden_ui_spin(Some(100), 1080, tick));
+    // Uzun yenileme aralıklarında (5s UI üst sınırı, 10s işçi üst sınırı) algılama çalışır / Long refresh intervals work
+    assert!(should_flush_hidden_ui_spin(Some(100), 5000, Duration::from_millis(5_000)));
+    assert!(should_flush_hidden_ui_spin(Some(100), 9900, Duration::from_millis(10_000)));
+    // Çok uzun boşlukta sahte tetikleme olmaz / Stale gap beyond max is ignored
+    let stale_gap = Duration::from_millis(HIDDEN_UI_SPIN_MAX_GAP_MS + 1);
+    assert!(!should_flush_hidden_ui_spin(Some(100), 1500, stale_gap));
+
+    // Görünür kare çağrısı durumu sıfırlar / Visible snapshot resets guard state cleanly
+    let mut hidden_state = WorkerHiddenState::from_initial_hidden(false, None);
+    hidden_state.on_visible_snapshot();
+    assert!(!hidden_state.is_hidden());
+}
+
+#[test]
+fn pending_hide_and_hidden_suppress_repaint_schedule_and_auto_hide() {
+    let mut state = UiState::new(load_bundle());
+    let ctx = egui::Context::default();
+    let mut bridge = TrayBridge::new(&state, &ctx, false);
+    let (cmd_tx, _cmd_rx) = mpsc::channel();
+    let (_evt_tx, evt_rx) = mpsc::channel();
+    let worker = WorkerHandle::from_channels(cmd_tx, evt_rx, Arc::new(AtomicBool::new(false)));
+
+    assert!(!bridge.should_skip_repaint_schedule());
+    let hide = route_tray_event(&mut state, TrayEvent::HideWindow);
+    bridge.apply_dispatch(&ctx, &worker, &hide);
+    assert!(bridge.is_pending_hide() && bridge.should_skip_repaint_schedule());
+
+    // Aşama 1 bekleme sırasında pencere hala görünürdür: boş kare önlemek için handle_frame_lifecycle false döner / Keeps rendering during Phase 1 settle
+    assert!(!bridge.handle_frame_lifecycle(&ctx, &mut state, &worker));
+    assert!(bridge.is_pending_hide() && !bridge.is_hidden());
+
+    // pending_hide ve hidden sırasında handle_flyout_auto_hide yeni gizleme/repaint tetiklemez / No-op while hiding
+    bridge.handle_flyout_auto_hide(&ctx, &worker, false);
+    assert!(bridge.is_pending_hide() && !bridge.is_hidden());
+
+    let settled = Instant::now() + Duration::from_millis(HIDE_SETTLE_MS + 5);
+    assert!(bridge.complete_pending_hide_at(&ctx, &worker, settled));
+    assert!(bridge.is_hidden() && bridge.should_skip_repaint_schedule());
+    assert!(bridge.handle_frame_lifecycle(&ctx, &mut state, &worker));
+    bridge.handle_flyout_auto_hide(&ctx, &worker, false);
+    assert!(bridge.is_hidden() && !bridge.is_pending_hide());
 }

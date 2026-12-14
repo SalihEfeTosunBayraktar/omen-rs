@@ -228,12 +228,12 @@ fn prepare_tray_event(
 }
 
 fn apply_wake_and_repaint(main_hwnd: isize, mode: WakeMode, repaint_ctx: Option<egui::Context>) {
-    match mode {
-        WakeMode::ShowAndFocus => { let _ = wake_main_window(main_hwnd, true); }
-        WakeMode::WakeSilent => { let _ = wake_main_window(main_hwnd, false); }
-        WakeMode::RepaintOnly => { let _ = invalidate_main_window(main_hwnd); }
+    if mode == WakeMode::RepaintOnly {
+        // Gizleme akışında repaint önce kuyruklanır ki gizleme sonrası geç gelmesin / Queue repaint before invalidate
+        if let Some(ctx) = repaint_ctx { ctx.request_repaint(); }
+        let _ = invalidate_main_window(main_hwnd);
+        return;
     }
-    if let Some(ctx) = repaint_ctx {
-        ctx.request_repaint();
-    }
+    let _ = wake_main_window(main_hwnd, mode == WakeMode::ShowAndFocus);
+    if let Some(ctx) = repaint_ctx { ctx.request_repaint(); }
 }

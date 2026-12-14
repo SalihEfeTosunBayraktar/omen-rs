@@ -235,6 +235,7 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> WorkerRunne
             self.hidden.on_hidden_snapshot(&monitor, active_fan_mode, &self.config.memory, now);
             return;
         }
+        self.hidden.on_visible_snapshot();
         let payload = build_worker_snapshot(&self.service, monitor, self.config.coexistence.bytes_per_mb, self.elevated);
         let _ = self.evt_tx.send(WorkerEvent::Snapshot(Box::new(payload)));
         self.request_repaint();

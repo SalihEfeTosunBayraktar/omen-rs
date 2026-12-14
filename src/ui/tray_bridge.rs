@@ -1,5 +1,6 @@
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::AtomicIsize;
 use std::sync::Arc;
+use std::time::Instant;
 
 use egui::ViewportCommand;
 
@@ -98,8 +99,56 @@ impl TrayBridge {
         self.visibility.main_hwnd()
     }
 
+    pub fn main_hwnd_ref(&self) -> Arc<AtomicIsize> {
+        self.visibility.main_hwnd_ref()
+    }
+
     pub fn is_hidden(&self) -> bool {
         self.visibility.is_hidden()
+    }
+
+    pub fn is_pending_hide(&self) -> bool {
+        self.visibility.is_pending_hide()
+    }
+
+    // İki aşamalı gizlemenin ikinci adımını tamamlar / Completes phase-2 drain-then-hide
+    pub fn complete_pending_hide(&mut self, ctx: &egui::Context, worker: &WorkerHandle) -> bool {
+        self.visibility.complete_pending_hide_at(ctx, worker, Instant::now())
+    }
+
+    // Deterministik zaman damgasıyla ikinci aşamayı yürütür (test dostu) / Deterministic phase-2 completion
+    pub fn complete_pending_hide_at(
+        &mut self,
+        ctx: &egui::Context,
+        worker: &WorkerHandle,
+        now: Instant,
+    ) -> bool {
+        self.visibility.complete_pending_hide_at(ctx, worker, now)
+    }
+
+    // Gizli veya gizlenmeyi beklerken ileri tarihli repaint planlanmamalıdır / Skips timer scheduling while hiding
+    pub fn should_skip_repaint_schedule(&self) -> bool {
+        self.is_hidden() || self.is_pending_hide()
+    }
+
+    // Kare başı tepsi/kapanış/gizleme yaşam döngüsünü işler; yalnızca pencere gizliyse erken döner / Per-frame tray lifecycle
+    pub fn handle_frame_lifecycle(
+        &mut self,
+        ctx: &egui::Context,
+        state: &mut UiState,
+        worker: &WorkerHandle,
+    ) -> bool {
+        let hide_ready = self.is_pending_hide();
+        self.process_events(ctx, state, worker);
+        if hide_ready {
+            let _ = self.complete_pending_hide(ctx, worker);
+            if self.is_hidden() {
+                return true;
+            }
+        }
+        self.handle_close_request(ctx, state.bundle.user_settings.close_to_tray, worker);
+        self.handle_flyout_auto_hide(ctx, worker, state.screenshot_mode);
+        self.is_hidden()
     }
 
     pub fn is_icon_registered(&self) -> bool {
@@ -118,10 +167,6 @@ impl TrayBridge {
 
     pub fn consume_force_redraw_frame(&mut self) -> bool {
         self.visibility.consume_force_redraw_frame()
-    }
-
-    pub fn hidden_flag(&self) -> Arc<AtomicBool> {
-        self.visibility.hidden_flag()
     }
 
     pub fn tooltip_updater(&self) -> Option<TrayTooltipUpdater> {
