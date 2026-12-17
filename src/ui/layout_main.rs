@@ -5,6 +5,7 @@ use crate::ui::icons;
 use crate::ui::items::{Align, FanAxis, HitTarget, Kind, TextStyle, Tone};
 use crate::ui::layout::{build_header, Builder};
 use crate::ui::layout_curve;
+use crate::ui::layout_keyboard;
 use crate::ui::state::UiState;
 
 pub const THERMAL_PROFILES: [ThermalProfile; 4] =
@@ -131,14 +132,25 @@ fn build_footer(b: &mut Builder<'_>, state: &UiState, writable: bool) {
     b.push(line, Kind::Hairline);
     b.y += 4.0;
     let row = b.take(b.t.row_height);
+    let colors = state.keyboard_colors();
     if let Some(on) = format::backlight_on(state) {
         let toggle = b.toggle_rect(row.left + b.t.toggle_width, row);
         b.push_hit(toggle, Kind::Toggle { on }, HitTarget::Backlight, writable);
-        let label = RectF::from_xywh(toggle.right + 8.0, row.top, row.width() * 0.5, row.height());
-        b.text(label, state.text("flyout.backlight"), TextStyle::Body, Tone::Primary, Align::Left);
+        let text = state.text("flyout.backlight");
+        let width = (b.measure)(text, TextStyle::Body);
+        let label = RectF::from_xywh(toggle.right + 8.0, row.top, width, row.height());
+        b.text(label, text, TextStyle::Body, Tone::Primary, Align::Left);
+        if colors.is_some() {
+            let glyph = if state.keyboard_ui.expanded { icons::CHEVRON_UP } else { icons::CHEVRON_DOWN };
+            let chevron = RectF::from_xywh(label.right + 4.0, row.top, row.height(), row.height());
+            b.push_hit(chevron, Kind::IconButton { glyph, active: false, tone: Tone::Muted }, HitTarget::KeyboardPanel, true);
+        }
     }
     if let Some((text, low)) = format::battery_text(state) {
         let tone = if low { Tone::Warning } else { Tone::Muted };
         b.text(row, &text, TextStyle::Caption, tone, Align::Right);
+    }
+    if let Some(colors) = colors.filter(|_| state.keyboard_ui.expanded) {
+        layout_keyboard::build(b, state, &colors, writable);
     }
 }

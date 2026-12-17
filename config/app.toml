@@ -88,6 +88,7 @@ get_gpu_mode = 82
 get_kbd_topology = 43
 has_backlight = 1
 get_backlight = 4
+get_color_table = 2
 get_adapter = 15
 get_fan_count_trigger = 16
 set_fan_mode = 26
@@ -97,6 +98,7 @@ set_gpu_power = 34
 set_power_limits = 41
 set_gpu_mode = 82
 set_backlight = 5
+set_color_table = 3
 set_idle = 49
 
 [wmi.return_codes]
@@ -233,3 +235,15 @@ gaming = [
     { temp_c = 80, speed_pct = 92 },
     { temp_c = 90, speed_pct = 100 },
 ]
+
+# HP 4-zone keyboard colour table (command 0x20009, types 0x02 get / 0x03 set): [0] zone count,
+# [1..24] reserved, then one RGB triple per zone (the 8C9C board reports 3 zones). Per-key RGB boards
+# (topology 3) are not supported.
+[keyboard]
+color_table_size = 128
+zone_count_index = 0
+rgb_offset = 25
+max_zones = 4
+per_key_topology = 3
+min_brightness = 10
+presets = ["#FF2D3C", "#FF7A1A", "#FFD21F", "#3DDC84", "#1FC8FF", "#3A5BFF", "#A64DFF", "#FFFFFF"]

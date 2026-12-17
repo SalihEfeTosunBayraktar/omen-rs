@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::autostart_config::AutostartConfig;
 use crate::config::fan_curve_config::FanCurveSection;
+use crate::config::keyboard_config::KeyboardConfig;
 use crate::config::shell_config::ShellConfig;
 use crate::config::wmi_config::WmiConfig;
 use crate::model::error::ConfigError;
@@ -23,6 +24,7 @@ pub struct AppConfig {
     pub autostart: AutostartConfig,
     pub defaults: DefaultUserPrefs,
     pub fan_curve: FanCurveSection,
+    pub keyboard: KeyboardConfig,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -185,6 +187,7 @@ impl AppConfig {
         self.fan_curve.validate()?;
         self.shell.validate()?;
         self.autostart.validate()?;
+        self.keyboard.validate()?;
         Ok(())
     }
 

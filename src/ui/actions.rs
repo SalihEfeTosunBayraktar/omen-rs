@@ -90,6 +90,8 @@ pub enum UiAction {
     DeleteFanProfile(String),
     SetMaxFan(bool),
     SetBacklight(bool),
+    PickKeyboardColor([u8; 3]),
+    ApplyKeyboardLighting,
     ConfirmPendingOghAction,
     CancelPendingOghAction,
     TerminateOghProcess { pid: u32, name: String },

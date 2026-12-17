@@ -13,8 +13,10 @@ pub mod geometry;
 pub mod icons;
 pub mod input_actions;
 pub mod items;
+pub mod keyboard_state;
 pub mod layout;
 pub mod layout_curve;
+pub mod layout_keyboard;
 pub mod layout_main;
 pub mod layout_settings;
 pub mod profile_state;
@@ -98,6 +100,7 @@ fn acquire_single_instance() -> Result<HANDLE, UiError> {
 fn build_initial_state(bundle: ConfigBundle, launch: &LaunchOptions) -> UiState {
     let mut state = UiState::new(bundle);
     state.screenshot_mode = launch.screenshot_path.is_some();
+    state.keyboard_ui.expanded = state.screenshot_mode;
     if let Some(tab) = launch.initial_tab {
         state.set_tab(tab);
     }

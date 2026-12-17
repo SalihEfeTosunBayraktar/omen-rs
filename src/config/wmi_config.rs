@@ -67,6 +67,7 @@ pub struct WmiCommandTypes {
     pub get_kbd_topology: u32,
     pub has_backlight: u32,
     pub get_backlight: u32,
+    pub get_color_table: u32,
     pub get_adapter: u32,
     pub get_fan_count_trigger: u32,
     pub set_fan_mode: u32,
@@ -76,6 +77,7 @@ pub struct WmiCommandTypes {
     pub set_power_limits: u32,
     pub set_gpu_mode: u32,
     pub set_backlight: u32,
+    pub set_color_table: u32,
     pub set_idle: u32,
 }
 

@@ -61,6 +61,8 @@ impl MockBiosTransport {
             types.get_backlight,
             Ok(vec![config.wmi.backlight_on, 0, 0, 0]),
         );
+        mock.set_response(cmds.gaming, types.get_kbd_topology, Ok(vec![0, 0, 0, 0]));
+        mock.set_response(cmds.keyboard, types.get_color_table, Ok(mock_color_table(config)));
         mock.set_response(cmds.legacy_read, types.get_adapter, Ok(vec![1, 0, 0, 0]));
         mock.set_response(cmds.gaming, types.get_fan_count_trigger, Ok(vec![2, 0, 0, 0]));
         mock.set_response(cmds.gaming, types.set_fan_mode, Ok(Vec::new()));
@@ -94,6 +96,16 @@ impl MockBiosTransport {
             guard.clear();
         }
     }
+}
+
+// Four distinct zone colours in the 0x02 colour table layout from config
+fn mock_color_table(config: &AppConfig) -> Vec<u8> {
+    let kb = &config.keyboard;
+    let mut table = vec![0u8; kb.color_table_size];
+    table[kb.zone_count_index] = 4;
+    let rgb = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
+    table[kb.rgb_offset..kb.rgb_offset + rgb.len()].copy_from_slice(&rgb);
+    table
 }
 
 impl BiosTransport for MockBiosTransport {

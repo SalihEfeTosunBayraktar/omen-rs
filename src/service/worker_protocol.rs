@@ -3,6 +3,7 @@ use crate::model::error::{HardwareError, ServiceError};
 use crate::model::fan_curve::FanCurveConfig;
 use crate::model::hardware::{FanMode, ThermalProfile};
 use crate::model::telemetry::MonitorSnapshot;
+use crate::service::keyboard_lighting;
 use crate::service::MonitorService;
 
 // Arayüzden arka plan iş parçacığına gönderilen komutlar / Commands dispatched from UI to worker
@@ -30,6 +31,7 @@ pub enum WorkerCommand {
         restore_profile: Option<ThermalProfile>,
     },
     SetBacklight(bool),
+    SetKeyboardColors(Vec<[u8; 3]>),
     TerminateOghProcess {
         pid: u32,
         name: String,
@@ -227,6 +229,7 @@ where
             ctrl.set_max_fan(enabled, restore_profile.map(|p| (p, on_battery)))
         }
         WorkerCommand::SetBacklight(on) => ctrl.set_backlight(on),
+        WorkerCommand::SetKeyboardColors(colors) => keyboard_lighting::set_colors(ctrl, &colors),
         _ => return None,
     };
     Some(res)

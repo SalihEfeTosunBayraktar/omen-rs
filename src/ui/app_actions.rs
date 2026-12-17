@@ -107,6 +107,8 @@ fn dispatch_curve_or_write_action(
             state.persist_quick_change();
         }
         UiAction::CurveEdited => auto_save_and_apply_curve(state, worker),
+        UiAction::PickKeyboardColor(rgb) => state.pick_keyboard_color(rgb).into_iter().for_each(|c| worker.send(c)),
+        UiAction::ApplyKeyboardLighting => state.keyboard_write().into_iter().for_each(|c| worker.send(c)),
         UiAction::SelectCurvePreset(preset) => {
             state.select_curve_preset(preset);
             auto_save_and_apply_curve(state, worker);

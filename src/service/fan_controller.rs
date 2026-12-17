@@ -35,6 +35,10 @@ impl<B: BiosTransport> FanController<B> {
         &self.bios
     }
 
+    pub fn config(&self) -> &AppConfig {
+        &self.config
+    }
+
     pub fn is_safe_mode(&self) -> bool {
         self.safe_mode
     }

@@ -108,7 +108,7 @@ Under a standard (non-elevated) Windows user session:
 | `SetPowerLimits` (CPU PL) | `0x20008` | `0x29` | 4 B `{p0, p1, pl4, concurrent}` | `hpqBIOSInt0` | `0xFF` = unchanged. **Caution**: Linux `hp-wmi.c` uses `{pl1, pl2, 0xFF, 0xFF}` while Ohman reports OGH sends `{pl2, pl1, 0xFF, 0xFF}` on AMD. Verify per board before exposing custom PL1/PL2 sliders. |
 | `SetGpuMode` (MUX) | `0x00002` | `0x52` | 4 B `{mode & 0x7F, 0, 0, 0}` | `hpqBIOSInt0` | Check `0x28[7]` bitmask first. Requires reboot to take effect. |
 | `SetBacklight` | `0x20009` | `0x05` | 4 B `{0x64\|0xE4, 0, 0, 0}` | `hpqBIOSInt0` | `0x64` = Off, `0xE4` = On. |
-| `SetColorTable` | `0x20009` | `0x03` | 128 B (`[0]=zones`, `[1..24]=0`, `[25..]=RGB`) | `hpqBIOSInt0` | Ensure backlight is ON first. Verify zone count via `0x02` / `0x2B` on target `8C9C` hardware. |
+| `GetColorTable` / `SetColorTable` | `0x20009` | `0x02` / `0x03` | 4 B / 128 B (`[0]=zones`, `[1..24]=0`, `[25..]=RGB`) | `hpqBIOSInt128` / `hpqBIOSInt0` | **Verified live on `8C9C` (2026-12-17)**: `0x02` reports 3 zones; a `0x03` write reads back byte-exact and the original table restores cleanly. On this board `0x01` bit 0 reads `0` and `0x04` reads `0x00`, so support is detected from the table itself plus `0x2B` (returns `4`; `3` = per-key RGB is excluded). |
 | `SetIdle` | `0x20008` | `0x31` | 4 B `{0x00\|0x01, 0, 0, 0}` | `hpqBIOSInt4` | Legacy idle toggle (secondary fallback only). |
 
 ### 3.4 Critical `8C9C` Thermal Policy & Power-Source Nuances

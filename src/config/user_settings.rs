@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::config::app_config::AppConfig;
+use crate::config::keyboard_config::KeyboardSettings;
 use crate::model::error::ConfigError;
 use crate::model::fan_curve::{FanCurveConfig, SavedFanProfile};
 use crate::model::hardware::{SavedFanMode, ThermalProfile};
@@ -54,6 +55,8 @@ pub struct UserSettings {
     pub fan_curve: FanCurveConfig,
     #[serde(default)]
     pub saved_fan_profiles: Vec<SavedFanProfile>,
+    #[serde(default)]
+    pub keyboard: KeyboardSettings,
 }
 
 impl UserSettings {
@@ -76,6 +79,7 @@ impl UserSettings {
             saved_fan_profiles: Vec::new(),
             active_fan_profile_id: None,
             curve_chart_expanded: false,
+            keyboard: KeyboardSettings::default(),
         }
     }
 
@@ -131,6 +135,7 @@ impl UserSettings {
             self.fan_curve = sanitize_curve(&self.fan_curve, &config.fan_curve);
         }
         self.normalize_saved_profiles(config);
+        self.keyboard.normalize(&config.keyboard);
     }
 
     // 8C9C yasaklı 1..=17 aralığını asla bırakmadan manuel seviyeleri kırpar / Clamps saved manual bounds

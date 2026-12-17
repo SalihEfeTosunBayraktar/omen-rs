@@ -1,3 +1,4 @@
+use crate::config::keyboard_config::parse_hex_rgb;
 use crate::model::fan_curve::{FanCurvePresetId, FanCurveSensor};
 use crate::ui::actions::{NavTab, UiAction};
 use crate::ui::format::{backlight_on, fan_mode_index};
@@ -24,15 +25,33 @@ pub fn click_actions(state: &mut UiState, target: HitTarget) -> Vec<UiAction> {
             Vec::new()
         }
         HitTarget::Backlight => vec![UiAction::SetBacklight(!matches!(backlight_on(state), Some(true)))],
+        HitTarget::KeyboardPanel => {
+            state.keyboard_ui.expanded = !state.keyboard_ui.expanded;
+            Vec::new()
+        }
+        HitTarget::KeyboardZone(idx) => {
+            state.toggle_keyboard_zone(usize::from(idx));
+            Vec::new()
+        }
+        HitTarget::KeyboardAllZones => {
+            state.keyboard_ui.zone = None;
+            Vec::new()
+        }
+        HitTarget::KeyboardPreset(idx) => keyboard_preset(state, usize::from(idx)).into_iter().collect(),
         HitTarget::DismissFeedback => {
             state.feedback = None;
             Vec::new()
         }
         HitTarget::OghConfirm => vec![UiAction::ConfirmPendingOghAction],
         HitTarget::OghCancel => vec![UiAction::CancelPendingOghAction],
-        HitTarget::FanSlider(_) | HitTarget::CurveCanvas | HitTarget::ProfileInput => Vec::new(),
+        HitTarget::FanSlider(_) | HitTarget::KeyboardBrightness | HitTarget::CurveCanvas | HitTarget::ProfileInput => Vec::new(),
         other => curve_actions(state, other).unwrap_or_else(|| settings_actions(state, other)),
     }
+}
+
+fn keyboard_preset(state: &UiState, idx: usize) -> Option<UiAction> {
+    let hex = state.bundle.app.keyboard.presets.get(idx)?;
+    parse_hex_rgb(hex).map(UiAction::PickKeyboardColor)
 }
 
 fn fan_mode_action(state: &UiState, idx: usize) -> Option<UiAction> {

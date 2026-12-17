@@ -107,6 +107,7 @@ fn user_settings_persists_and_clamps_refresh_interval() {
         saved_fan_mode: SavedFanMode::Auto,
         fan_curve: bundle.app.fan_curve.default_curve(),
         saved_fan_profiles: Vec::new(),
+        keyboard: Default::default(),
     };
     settings
         .save(&temp_file, &bundle.app)

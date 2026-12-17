@@ -5,6 +5,7 @@ use crate::backend::wmi_codec::{
     decode_fan_table, decode_gpu_power, decode_max_fan, decode_mux_mode, decode_system_design_data,
 };
 use crate::model::error::HardwareError;
+use crate::service::keyboard_lighting;
 use crate::model::hardware::{
     AdapterStatus, FanTable, GpuPowerState, HardwareSnapshot, MuxMode, WmiOutSize,
 };
@@ -31,6 +32,7 @@ pub fn discover_hardware<B: BiosTransport>(
         gpu_power: read_gpu_power(bios, config),
         mux_mode: read_mux_mode(bios, config),
         backlight_on: read_backlight(bios, config),
+        keyboard_colors: keyboard_lighting::read_colors(bios, config),
         adapter_status: read_adapter_status(bios, config),
     })
 }

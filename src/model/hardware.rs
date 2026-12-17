@@ -131,5 +131,8 @@ pub struct HardwareSnapshot {
     pub gpu_power: Option<GpuPowerState>,
     pub mux_mode: Option<MuxMode>,
     pub backlight_on: Option<bool>,
+    // 4-zone RGB colours read from the keyboard colour table; None when unsupported
+    #[serde(default)]
+    pub keyboard_colors: Option<Vec<[u8; 3]>>,
     pub adapter_status: Option<AdapterStatus>,
 }

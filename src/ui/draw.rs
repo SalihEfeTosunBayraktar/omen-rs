@@ -11,6 +11,7 @@ const DISABLED_ALPHA: f32 = 0.4;
 const HOVER_ALPHA: f32 = 0.55;
 const BANNER_FILL_ALPHA: f32 = 0.12;
 const BANNER_STROKE_ALPHA: f32 = 0.35;
+const SWATCH_RING_GAP: f32 = 3.0;
 
 // Everything one frame needs besides the item list
 pub struct Frame<'a> {
@@ -93,6 +94,7 @@ fn draw_control(f: &Frame<'_>, item: &Item) {
             c.stroke_round(r, f.t.control_radius, f.t.stroke, p.border.to_d2d());
             c.text(r, text, TextStyle::Caption, Align::Center, dim(f.tone(*tone), on).to_d2d());
         }
+        Kind::Swatch { color, selected } => draw_swatch(f, item, *color, *selected),
         Kind::Toggle { on: state } => draw_toggle(f, r, *state, on),
         Kind::Slider { ratio } => draw_slider(f, r, *ratio, on),
         Kind::Input { text, placeholder } => draw_input(f, r, text, placeholder),
@@ -113,6 +115,19 @@ fn draw_segment(f: &Frame<'_>, item: &Item, text: &str, selected: bool) {
     let style = if selected { TextStyle::Strong } else { TextStyle::Body };
     let tone = if selected { p.accent } else { p.muted };
     c.text(r, text, style, Align::Center, dim(tone, on).to_d2d());
+}
+
+// Keyboard colour swatch: the colour itself, a hairline edge, an accent ring when selected
+fn draw_swatch(f: &Frame<'_>, item: &Item, [r8, g8, b8]: [u8; 3], selected: bool) {
+    let (c, p, r) = (&f.canvas, f.palette, item.rect);
+    let radius = r.height() * 0.5;
+    c.fill_round(r, radius, dim(Rgba::rgb8(r8, g8, b8), item.enabled).to_d2d());
+    let edge = if f.hovered(item) { p.muted } else { p.border };
+    c.stroke_round(r, radius, f.t.stroke, edge.to_d2d());
+    if selected {
+        let ring = r.inset(-SWATCH_RING_GAP, -SWATCH_RING_GAP);
+        c.stroke_round(ring, ring.height() * 0.5, 2.0, p.accent.to_d2d());
+    }
 }
 
 fn draw_chip(f: &Frame<'_>, item: &Item, text: &str, selected: bool, swatch: Option<&str>) {

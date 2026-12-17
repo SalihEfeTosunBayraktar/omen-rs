@@ -6,6 +6,7 @@ pub mod fan_commands;
 pub mod fan_controller;
 pub mod fan_profile_store;
 pub mod hardware_discovery;
+pub mod keyboard_lighting;
 pub mod monitor_service;
 pub mod probe_formatter;
 pub mod thermal_guard;

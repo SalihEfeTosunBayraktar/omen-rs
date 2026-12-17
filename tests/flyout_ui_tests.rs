@@ -43,7 +43,7 @@ fn sample_hardware() -> HardwareSnapshot {
     HardwareSnapshot {
         elevated: true, design_data: None, fan_count: 2, fan_table: None,
         cpu_fan_level: Some(24), gpu_fan_level: Some(24), cpu_fan_rpm: Some(2400), gpu_fan_rpm: Some(2400),
-        max_fan_active: Some(false), gpu_power: None, mux_mode: None, backlight_on: Some(true), adapter_status: None,
+        max_fan_active: Some(false), gpu_power: None, mux_mode: None, backlight_on: Some(true), keyboard_colors: None, adapter_status: None,
     }
 }
 

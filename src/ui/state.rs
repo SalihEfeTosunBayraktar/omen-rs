@@ -5,6 +5,7 @@ use crate::model::telemetry::MonitorSnapshot;
 use crate::model::watchdog::ThermalGuardStatus;
 use crate::service::curve_evaluator::select_sensor_temp;
 pub use crate::ui::actions::{translate_write_action, NavTab, ScreenshotPreviewMode, UiAction};
+pub use crate::ui::keyboard_state::KeyboardUi;
 pub use crate::ui::profile_state::ProfileBarState;
 pub use crate::service::worker::{
     feedback_from_service_error, is_feedback_resolved, measure_self_ram_mb, ActionFeedback,
@@ -26,6 +27,7 @@ pub struct UiState {
     pub fan_curve: FanCurveConfig,
     pub dragging_curve_point: Option<usize>,
     pub profile_ui: ProfileBarState,
+    pub keyboard_ui: KeyboardUi,
     pub draft_settings: UserSettings,
     pub pending_ogh_action: Option<WorkerCommand>,
     pub feedback: Option<ActionFeedback>,
@@ -62,6 +64,7 @@ impl UiState {
             fan_curve,
             dragging_curve_point: None,
             profile_ui: ProfileBarState::default(),
+            keyboard_ui: KeyboardUi::default(),
             draft_settings,
             pending_ogh_action: None,
             feedback: None,

@@ -20,6 +20,12 @@ impl FlyoutApp {
                 self.relayout();
                 DeferredWinAction::SetCapture
             }
+            Some(HitTarget::KeyboardBrightness) => {
+                self.drag = Some(Drag::Brightness);
+                self.update_drag(x, y);
+                self.relayout();
+                DeferredWinAction::SetCapture
+            }
             Some(HitTarget::CurveCanvas) => self.start_curve_drag(x, y),
             Some(target) => {
                 let actions = click_actions(&mut self.state, target);
@@ -52,6 +58,11 @@ impl FlyoutApp {
                 let Some(track) = self.layout.rect_of(HitTarget::FanSlider(axis)) else { return };
                 let (min, max) = self.state.fan_bounds();
                 set_manual_level(&mut self.state, axis, x_to_value(track, x, min, max));
+            }
+            Some(Drag::Brightness) => {
+                let Some(track) = self.layout.rect_of(HitTarget::KeyboardBrightness) else { return };
+                let min = self.state.bundle.app.keyboard.min_brightness;
+                self.state.set_keyboard_brightness(x_to_value(track, x, min, 100));
             }
             Some(Drag::Curve) => {
                 let (Some(plot), Some(idx)) = (self.curve_plot(), self.state.dragging_curve_point) else { return };
@@ -89,6 +100,7 @@ impl FlyoutApp {
                 cpu_level: self.state.manual_cpu_level,
                 gpu_level: self.state.manual_gpu_level,
             }),
+            Some(Drag::Brightness) => Some(UiAction::ApplyKeyboardLighting),
             Some(Drag::Curve) => {
                 self.state.dragging_curve_point = None;
                 Some(UiAction::CurveEdited)

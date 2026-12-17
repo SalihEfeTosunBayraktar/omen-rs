@@ -44,6 +44,7 @@ fn sample_hardware() -> HardwareSnapshot {
         gpu_power: None,
         mux_mode: None,
         backlight_on: Some(true),
+        keyboard_colors: None,
         adapter_status: None,
     }
 }
