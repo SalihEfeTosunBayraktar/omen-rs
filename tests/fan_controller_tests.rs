@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use omen_rs::config::{AppConfig, ConfigLoader};
-use omen_rs::hardware::mock_bios::MockBiosTransport;
+use omen_rs::backend::mock_bios::MockBiosTransport;
 use omen_rs::model::error::{HardwareError, ServiceError};
 use omen_rs::model::hardware::{FanMode, GpuPowerPreset, ThermalPolicyVersion, ThermalProfile};
 use omen_rs::service::FanController;

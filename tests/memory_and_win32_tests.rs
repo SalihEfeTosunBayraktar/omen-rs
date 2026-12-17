@@ -1,29 +1,14 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
-use std::time::{Duration, Instant};
 
-use omen_rs::config::{AppConfig, ConfigLoader, MemoryConfig};
-use omen_rs::hardware::coexistence::ProcessCoexistenceDetector;
-use omen_rs::hardware::memory::{measure_self_ram_mb, trim_working_set, MemoryTrimScheduler};
-use omen_rs::hardware::mock_bios::{
-    MockBiosTransport, MockCoexistenceDetector, MockTelemetryProvider,
-};
-use omen_rs::hardware::win32_sysinfo::{
+use omen_rs::config::{AppConfig, ConfigLoader};
+use omen_rs::backend::coexistence::ProcessCoexistenceDetector;
+use omen_rs::backend::memory::{measure_self_ram_mb, trim_working_set};
+use omen_rs::backend::win32_sysinfo::{
     combine_filetime_u64, compute_cpu_usage_pct, decode_wide_nul, format_windows_os_version,
     read_cpu_brand, read_cpu_times, read_hostname, read_memory_usage_mb, read_os_version,
     CpuTimesSample,
 };
-use omen_rs::hardware::CoexistenceDetector;
-use omen_rs::model::hardware::FanMode;
-use omen_rs::model::telemetry::{
-    CoexistenceStats, CpuTelemetry, MemoryTelemetry, MonitorSnapshot, PowerSource, PowerTelemetry,
-    SystemTelemetry,
-};
-use omen_rs::model::watchdog::{ThermalGuardStatus, WatchdogState};
-use omen_rs::service::MonitorService;
-use omen_rs::ui::tray_tooltip::{TrayTooltipTemplate, WorkerHiddenState};
-use omen_rs::ui::worker::{WorkerEvent, WorkerRunner};
+use omen_rs::backend::CoexistenceDetector;
 
 fn load_app_config() -> AppConfig {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("config");
@@ -70,103 +55,6 @@ fn windows_os_version_and_wide_helpers_format_cleanly() {
 
     let wide: Vec<u16> = "  OmenCap.exe \0ignored".encode_utf16().collect();
     assert_eq!(decode_wide_nul(&wide), "OmenCap.exe");
-}
-
-#[test]
-fn memory_trim_scheduler_enforces_startup_and_hidden_intervals() {
-    let cfg = MemoryConfig {
-        trim_on_startup_secs: 2,
-        trim_on_hide: true,
-        hidden_trim_interval_secs: 60,
-        restore_redraw_frames: 4,
-    };
-    assert!(cfg.validate().is_ok());
-
-    let t0 = Instant::now();
-    let mut sched = MemoryTrimScheduler::new(t0);
-    assert!(!sched.should_trim_startup(t0 + Duration::from_secs(1), &cfg));
-    assert!(sched.should_trim_startup(t0 + Duration::from_secs(2), &cfg));
-    // Tek seferlik olmalı / Startup trim must fire only once
-    assert!(!sched.should_trim_startup(t0 + Duration::from_secs(10), &cfg));
-
-    let t_hide = t0 + Duration::from_secs(20);
-    assert!(sched.on_window_hidden(t_hide, &cfg));
-    assert!(!sched.should_trim_while_hidden(t_hide + Duration::from_secs(30), &cfg));
-    assert!(sched.should_trim_while_hidden(t_hide + Duration::from_secs(60), &cfg));
-    assert!(!sched.should_trim_while_hidden(t_hide + Duration::from_secs(90), &cfg));
-
-    let invalid = MemoryConfig {
-        trim_on_startup_secs: 2,
-        trim_on_hide: true,
-        hidden_trim_interval_secs: 0,
-        restore_redraw_frames: 4,
-    };
-    assert!(invalid.validate().is_err());
-
-    let zero_burst = MemoryConfig {
-        trim_on_startup_secs: 2,
-        trim_on_hide: true,
-        hidden_trim_interval_secs: 60,
-        restore_redraw_frames: 0,
-    };
-    assert!(zero_burst.validate().is_err());
-}
-
-fn build_idle_telemetry(cpu_temp: f32) -> SystemTelemetry {
-    SystemTelemetry {
-        hostname: "VICTUS-IDLE".into(),
-        os_version: "Windows 11 Home".into(),
-        cpu: CpuTelemetry { brand: "Ryzen 7".into(), usage_percent: 12.0, temp_celsius: Some(cpu_temp) },
-        memory: MemoryTelemetry { used_mb: 8000.0, total_mb: 32000.0 },
-        gpu: None,
-        power: PowerTelemetry { source: PowerSource::Ac, battery_percent: Some(100) },
-    }
-}
-
-fn sample_tooltip_template() -> TrayTooltipTemplate {
-    TrayTooltipTemplate {
-        brand: "Omen-RS".into(),
-        cpu: "CPU".into(),
-        gpu: "GPU".into(),
-        na: "--".into(),
-        mode_auto: "BIOS Otomatik".into(),
-        mode_manual: "Manuel".into(),
-        mode_curve: "Özel Eğri".into(),
-        mode_max: "Maksimum Fan".into(),
-    }
-}
-
-#[test]
-fn hidden_worker_suppresses_snapshot_flood_and_formats_tray_tooltip() {
-    let cfg = load_app_config();
-    let bios = MockBiosTransport::victus_8c9c(&cfg, 1);
-    let telemetry = MockTelemetryProvider { snapshot: build_idle_telemetry(48.0) };
-    let coexistence = MockCoexistenceDetector {
-        stats: CoexistenceStats { processes: vec![], total_ram_mb: 0.0, conflict_detected: false },
-    };
-    let service = MonitorService::new(bios, telemetry, coexistence, cfg.clone(), true);
-    let (evt_tx, evt_rx) = mpsc::channel();
-    let hidden_flag = Arc::new(AtomicBool::new(true));
-    let hidden_state = WorkerHiddenState::new(Arc::clone(&hidden_flag), None);
-    let mut runner = WorkerRunner::new_with_service(service, cfg, 1000, evt_tx, None)
-        .with_hidden_state(hidden_state);
-
-    let t0 = Instant::now();
-    runner.tick_at(t0);
-    assert!(evt_rx.try_recv().is_err(), "hidden worker must not flood snapshot channel");
-    hidden_flag.store(false, Ordering::Relaxed);
-    runner.tick_at(t0 + Duration::from_secs(1));
-    assert!(matches!(evt_rx.try_recv(), Ok(WorkerEvent::Snapshot(_))));
-
-    let monitor = MonitorSnapshot {
-        telemetry: build_idle_telemetry(52.4),
-        hardware: None,
-        hardware_error: None,
-        coexistence: CoexistenceStats { processes: vec![], total_ram_mb: 0.0, conflict_detected: false },
-        watchdog_state: WatchdogState::Idle,
-        thermal_guard_status: ThermalGuardStatus::Monitoring,
-    };
-    assert_eq!(sample_tooltip_template().format(&monitor, FanMode::Auto), "Omen-RS · CPU 52°C · GPU -- · BIOS Otomatik");
 }
 
 #[cfg(windows)]

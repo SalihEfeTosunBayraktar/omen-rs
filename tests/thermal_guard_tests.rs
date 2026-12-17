@@ -3,8 +3,8 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use omen_rs::config::{AppConfig, ConfigLoader};
-use omen_rs::hardware::mock_bios::{MockBiosTransport, MockCoexistenceDetector};
-use omen_rs::hardware::TelemetryProvider;
+use omen_rs::backend::mock_bios::{MockBiosTransport, MockCoexistenceDetector};
+use omen_rs::backend::TelemetryProvider;
 use omen_rs::model::error::HardwareError;
 use omen_rs::model::fan_curve::{FanCurveConfig, FanCurvePoint, FanCurvePresetId, FanCurveSensor};
 use omen_rs::model::hardware::FanMode;
@@ -14,8 +14,8 @@ use omen_rs::model::telemetry::{
 };
 use omen_rs::model::watchdog::{GuardDecision, ThermalGuardReason, ThermalGuardStatus};
 use omen_rs::service::{CurveEvaluator, MonitorService, ThermalGuard};
-use omen_rs::ui::worker::{WorkerCommand, WorkerEvent, WorkerRunner};
-use omen_rs::ui::worker_protocol::evaluate_curve_for_temps;
+use omen_rs::service::worker::{WorkerCommand, WorkerEvent, WorkerRunner};
+use omen_rs::service::worker_protocol::evaluate_curve_for_temps;
 
 struct SharedTelemetry(Arc<Mutex<SystemTelemetry>>);
 

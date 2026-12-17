@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
-use omen_rs::hardware::mock_bios::{MockBiosTransport, MockTelemetryProvider};
-use omen_rs::hardware::{CoexistenceDetector, MockProcessTerminator, ProcessCoexistenceDetector};
+use omen_rs::backend::mock_bios::{MockBiosTransport, MockTelemetryProvider};
+use omen_rs::backend::{CoexistenceDetector, MockProcessTerminator, ProcessCoexistenceDetector};
 use omen_rs::model::error::HardwareError;
 use omen_rs::model::hardware::FanMode;
 use omen_rs::model::telemetry::{
@@ -17,7 +17,7 @@ use omen_rs::service::MonitorService;
 use omen_rs::ui::state::{
     ActionFeedback, FeedbackOrigin, UiAction, UiState, WorkerCommand, WorkerEvent, WorkerSnapshot,
 };
-use omen_rs::ui::worker::WorkerRunner;
+use omen_rs::service::worker::WorkerRunner;
 
 struct DynamicCoexistenceDetector {
     processes: Arc<Mutex<Vec<CoexistenceProcess>>>,
@@ -69,7 +69,7 @@ fn make_snapshot(procs: Vec<CoexistenceProcess>, elevated: bool, guard: ThermalG
             watchdog_state: WatchdogState::Idle,
             thermal_guard_status: guard,
         },
-        history: vec![],
+       
         self_ram_mb: 18.0,
         active_fan_mode: FanMode::Auto,
         elevated,
@@ -219,7 +219,7 @@ fn worker_single_termination_handles_access_denied_and_success() {
 #[cfg(windows)]
 #[test]
 fn win32_process_terminator_rejects_pid_zero_and_self_pid() {
-    use omen_rs::hardware::{ProcessTerminator, Win32ProcessTerminator};
+    use omen_rs::backend::{ProcessTerminator, Win32ProcessTerminator};
 
     let terminator = Win32ProcessTerminator::new();
     assert!(matches!(

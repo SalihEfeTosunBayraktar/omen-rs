@@ -4,17 +4,16 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
-use omen_rs::hardware::task_scheduler::{
+use omen_rs::backend::task_scheduler::{
     decode_console_output, encode_utf16le_with_bom, is_access_denied_text,
 };
-use omen_rs::hardware::{
+use omen_rs::backend::{
     build_autostart_command, build_boot_safe_task_xml, build_logon_task_xml, parse_command_line,
     xml_escape, MockAutostartStore,
 };
 use omen_rs::model::error::HardwareError;
 use omen_rs::service::AutostartService;
 use omen_rs::ui::state::UiState;
-use omen_rs::ui::tray_bridge::should_start_hidden;
 
 fn config_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("config")
@@ -269,14 +268,6 @@ fn ui_state_surfaces_error_and_preserves_state_when_store_fails() {
     assert!(state.bundle.user_settings.autostart_enabled);
     assert!(state.settings_feedback.as_ref().is_some_and(|f| f.is_error));
     let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn minimized_launch_requires_registered_tray_and_non_screenshot_mode() {
-    assert!(should_start_hidden(true, false, true));
-    assert!(!should_start_hidden(true, true, true));
-    assert!(!should_start_hidden(true, false, false));
-    assert!(!should_start_hidden(false, false, true));
 }
 
 #[test]

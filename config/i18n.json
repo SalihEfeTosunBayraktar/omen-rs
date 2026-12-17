@@ -196,7 +196,13 @@
       "tray.tooltip_cpu": "CPU",
       "tray.tooltip_gpu": "GPU",
       "tray.tooltip_na": "--",
-      "common.unavailable": "--"
+      "common.unavailable": "--",
+      "flyout.rpm": "RPM",
+      "flyout.link_fans": "Fanları bağla",
+      "curve.title": "Eğri",
+      "settings.theme": "Tema",
+      "settings.language": "Dil",
+      "settings.version": "Sürüm"
     },
     "en": {
       "app.title": "Omen-RS",
@@ -393,7 +399,13 @@
       "tray.tooltip_cpu": "CPU",
       "tray.tooltip_gpu": "GPU",
       "tray.tooltip_na": "--",
-      "common.unavailable": "--"
+      "common.unavailable": "--",
+      "flyout.rpm": "RPM",
+      "flyout.link_fans": "Link fans",
+      "curve.title": "Curve",
+      "settings.theme": "Theme",
+      "settings.language": "Language",
+      "settings.version": "Version"
     }
   }
 }

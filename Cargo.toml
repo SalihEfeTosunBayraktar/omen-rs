@@ -12,28 +12,39 @@ categories = ["hardware-support", "gui"]
 default = ["require-admin"]
 require-admin = []
 
+[lib]
+name = "omen_rs"
+path = "src/lib.rs"
+
 [[bin]]
 name = "omen-rs"
 path = "src/main.rs"
 test = false
 
 [dependencies]
-eframe = { version = "0.31", default-features = false, features = ["accesskit", "glow"] }
-egui = { version = "0.31", default-features = false }
-egui_extras = { version = "0.31", default-features = false, features = ["svg"] }
-image = { version = "0.25", default-features = false, features = ["png"] }
 nvml-wrapper = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 toml = "0.8"
 
-[target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = [
+[dependencies.windows]
+version = "0.58"
+features = [
+    "Foundation_Numerics",
     "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Graphics_Imaging_D2D",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
@@ -46,9 +57,17 @@ windows = { version = "0.58", features = [
     "Win32_System_Threading",
     "Win32_System_Variant",
     "Win32_System_Wmi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
-] }
+]
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = "z"

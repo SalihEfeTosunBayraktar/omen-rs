@@ -1,5 +1,6 @@
 use crate::service::AutostartService;
-use crate::ui::state::{UiAction, UiState, WorkerCommand, WorkerHandle};
+use crate::ui::state::{UiAction, UiState, WorkerCommand};
+use crate::ui::worker::WorkerHandle;
 
 // Arayüzden gelen eylem listesini uygular; çıkış istendiyse true döner / Dispatches actions -> exit flag
 pub fn dispatch_ui_actions(

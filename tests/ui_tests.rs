@@ -6,7 +6,7 @@ use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
 use omen_rs::model::hardware::{FanMode, FanTable, HardwareSnapshot, ThermalProfile};
 use omen_rs::model::telemetry::{
     CoexistenceProcess, CoexistenceStats, CpuTelemetry, MemoryTelemetry, MonitorSnapshot,
-    PowerSource, PowerTelemetry, SystemTelemetry, TelemetrySample,
+    PowerSource, PowerTelemetry, SystemTelemetry,
 };
 use omen_rs::model::watchdog::{ThermalGuardStatus, WatchdogState};
 use omen_rs::ui::state::{
@@ -88,15 +88,6 @@ fn sample_worker_snapshot(conflict: bool) -> WorkerSnapshot {
     };
     WorkerSnapshot {
         monitor,
-        history: vec![TelemetrySample {
-            timestamp_secs: 100,
-            cpu_usage_percent: 33.0,
-            cpu_temp_celsius: Some(61.0),
-            gpu_temp_celsius: None,
-            gpu_util_percent: None,
-            cpu_fan_rpm: Some(2400),
-            gpu_fan_rpm: Some(2400),
-        }],
         self_ram_mb: 19.5,
         active_fan_mode: FanMode::Auto,
         elevated: true,

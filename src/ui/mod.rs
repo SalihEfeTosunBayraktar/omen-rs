@@ -1,77 +1,52 @@
-// Yerel egui/eframe tepsi açılır penceresi arayüz katmanı / Native egui/eframe tray flyout UI layer
+// Native Win32 + Direct2D/DirectWrite tray flyout
 pub mod actions;
-pub mod app;
 pub mod app_actions;
 pub mod autostart_state;
-pub mod color_utils;
-pub mod curve_canvas;
-pub mod curve_painter;
-pub mod flyout_curve;
-pub mod flyout_dismiss;
-pub mod flyout_footer;
-pub mod flyout_geometry;
-pub mod flyout_header;
-pub mod flyout_main;
-pub mod flyout_manual;
-pub mod flyout_ogh;
-pub mod flyout_settings;
-pub(crate) mod flyout_shell;
-pub mod flyout_telemetry;
-pub mod flyout_win32;
-pub mod guard_banner;
-pub mod hide_settle;
-pub mod ico_encoder;
+pub mod color;
+pub mod curve_plot;
+pub mod d2d;
+pub mod draw;
+pub mod draw_curve;
+pub mod emblem;
+pub mod format;
+pub mod geometry;
 pub mod icons;
-pub mod profile_bar;
+pub mod input_actions;
+pub mod items;
+pub mod layout;
+pub mod layout_curve;
+pub mod layout_main;
+pub mod layout_settings;
 pub mod profile_state;
+pub mod renderer;
 pub mod screenshot;
 pub mod settings_state;
 pub mod state;
-pub mod theme_bridge;
-pub mod theme_picker;
-pub mod thermal_banners;
-pub mod toggle_widget;
 pub mod tray;
-pub mod tray_bridge;
 pub mod tray_icon;
-pub mod tray_tooltip;
-pub(crate) mod tray_visibility;
-#[cfg(windows)]
-pub mod tray_win32;
-#[cfg(windows)]
-pub(crate) mod tray_win32_menu;
-#[cfg(windows)]
-pub(crate) mod tray_win32_notify;
-#[cfg(windows)]
-pub mod tray_win32_wake;
-pub mod widgets;
-pub mod win32_res;
-pub mod window_icon;
+pub mod tray_recovery;
+pub mod window;
+mod window_input;
+mod window_proc;
+mod window_run;
+pub mod window_win32;
 pub mod worker;
-pub mod worker_coexistence;
-pub mod worker_curve;
-pub mod worker_guard;
-pub mod worker_handle;
-pub mod worker_protocol;
-pub mod worker_startup;
 
-use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
 
-use egui::{FontData, FontDefinitions, FontFamily, ViewportBuilder};
+use windows::core::w;
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 
 use crate::config::ConfigBundle;
+use crate::model::error::UiError;
 use crate::model::hardware::FanMode;
 use crate::ui::actions::{NavTab, ScreenshotPreviewMode};
-use crate::ui::app::OmenApp;
-pub use crate::ui::flyout_geometry::target_flyout_size;
-use crate::ui::window_icon::build_window_icon;
+use crate::ui::state::UiState;
 
-const SYSTEM_SANS_FONT_KEY: &str = "windows_segoe_ui";
-const SYSTEM_MONO_FONT_KEY: &str = "windows_consolas";
-
-// Masaüstü açılır pencere başlatma seçenekleri / Desktop flyout launch options
+// Desktop flyout launch options resolved from the command line
 #[derive(Debug, Default, Clone)]
 pub struct LaunchOptions {
     pub screenshot_path: Option<PathBuf>,
@@ -80,130 +55,91 @@ pub struct LaunchOptions {
     pub start_minimized: bool,
 }
 
-pub type GuiLaunchOptions = LaunchOptions;
-
-// Komut satırı ve kullanıcı ayarına göre etkin gizli başlatma kararını verir / Resolves effective minimized start
-pub fn resolve_start_minimized(
-    cli_minimized: bool,
-    cli_show: bool,
-    user_setting: bool,
-    screenshot_mode: bool,
-) -> bool {
+// Effective hidden start: --show and --screenshot win, then --minimized, then the user setting
+pub fn resolve_start_minimized(cli_minimized: bool, cli_show: bool, user_setting: bool, screenshot_mode: bool) -> bool {
     if screenshot_mode || cli_show {
         return false;
     }
-    if cli_minimized {
-        return true;
+    cli_minimized || user_setting
+}
+
+// Q37: the flyout is created hidden and appears at startup only for a non-minimized, interactive launch.
+// Tray readiness plays no part: a missing tray icon is retried, never compensated by showing the window.
+pub fn should_show_at_startup(start_minimized: bool, screenshot_mode: bool) -> bool {
+    !start_minimized && !screenshot_mode
+}
+
+pub fn run_app(bundle: ConfigBundle, launch: LaunchOptions) -> Result<(), UiError> {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
-    user_setting
-}
-
-// Açılışta pencerenin gizli başlatılıp başlatılmayacağını belirler / Pure initial hidden-launch rule
-pub fn should_start_hidden(
-    start_minimized: bool,
-    screenshot_mode: bool,
-    tray_registered: bool,
-) -> bool {
-    start_minimized && !screenshot_mode && tray_registered
-}
-
-// Masaüstü arayüz penceresini başlatır / Launches the native eframe tray flyout window
-pub fn launch_gui(bundle: ConfigBundle, launch: LaunchOptions) -> Result<(), eframe::Error> {
-    let options = eframe::NativeOptions {
-        viewport: build_viewport(&bundle, &launch),
-        vsync: true,
-        multisampling: 0,
-        depth_buffer: 0,
-        stencil_buffer: 0,
-        dithering: false,
-        persist_window: false,
-        ..Default::default()
-    };
-    eframe::run_native(
-        &bundle.app.app.name.clone(),
-        options,
-        Box::new(move |cc| {
-            egui_extras::install_image_loaders(&cc.egui_ctx);
-            install_system_fonts(&cc.egui_ctx, &bundle);
-            Ok(Box::new(OmenApp::new(bundle, &cc.egui_ctx, launch)))
-        }),
-    )
-}
-
-fn build_viewport(bundle: &ConfigBundle, launch: &LaunchOptions) -> ViewportBuilder {
-    let layout = &bundle.theme.layout;
-    let title = bundle
-        .i18n
-        .text(&bundle.user_settings.language, "app.title")
-        .to_string();
-    let icon = build_window_icon(&bundle.theme);
     let screenshot_mode = launch.screenshot_path.is_some();
-    let start_hidden = launch.start_minimized && !screenshot_mode;
-    let init_tab = launch.initial_tab.unwrap_or(NavTab::Main);
-    let init_mode = launch
-        .screenshot_preview
-        .filter(|_| screenshot_mode)
-        .map_or(FanMode::Auto, ScreenshotPreviewMode::to_fan_mode);
-    let init_curve_expanded = if screenshot_mode
-        && launch.screenshot_preview == Some(ScreenshotPreviewMode::Curve)
-    {
-        true
-    } else {
-        bundle.user_settings.curve_chart_expanded
-    };
-    let (init_w, init_h) = target_flyout_size(init_tab, init_mode, init_curve_expanded, false, layout);
-    let mut viewport = ViewportBuilder::default()
-        .with_decorations(false)
-        .with_resizable(false)
-        .with_title(title)
-        .with_icon(Arc::new(icon))
-        .with_inner_size([init_w, init_h]);
-    if !screenshot_mode {
-        viewport = viewport.with_always_on_top().with_taskbar(false);
+    let instance = if screenshot_mode { None } else { Some(acquire_single_instance()?) };
+    let state = build_initial_state(bundle, &launch);
+    let result = window_run::run_flyout_loop(state, launch);
+    if let Some(handle) = instance {
+        unsafe { let _ = CloseHandle(handle); }
     }
-    if start_hidden {
-        viewport = viewport.with_visible(false);
-    }
-    viewport
+    result
 }
 
-// Sistem yazı tipleri yüklenince gömülü yedek yazı tiplerini atlayarak bellek tasarrufu sağlar / Minimal font init
-fn install_system_fonts(ctx: &egui::Context, bundle: &ConfigBundle) {
-    let sans = fs::read(&bundle.app.app.windows_font_path).ok();
-    let mono = fs::read(&bundle.app.app.windows_mono_font_path).ok();
-    let mut fonts = if sans.is_some() && mono.is_some() {
-        FontDefinitions::empty()
-    } else {
-        FontDefinitions::default()
-    };
-    let mut changed = false;
-    if let Some(bytes) = sans {
-        register_font(&mut fonts, SYSTEM_SANS_FONT_KEY, FontFamily::Proportional, bytes);
-        changed = true;
+// A second interactive instance would fight the first over fan control, so it exits quietly
+fn acquire_single_instance() -> Result<HANDLE, UiError> {
+    let handle = unsafe { CreateMutexW(None, true, w!("Local\\omen-rs_single_instance")) }
+        .map_err(|e| UiError::win("CreateMutexW", e))?;
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        unsafe { let _ = CloseHandle(handle); }
+        return Err(UiError("another omen-rs instance is already running".into()));
     }
-    if let Some(bytes) = mono {
-        register_font(&mut fonts, SYSTEM_MONO_FONT_KEY, FontFamily::Monospace, bytes);
-        changed = true;
-    } else if changed {
-        // Consolas eksikse sabit genişlikli metinleri Segoe UI'a yönlendir / Fallback mono to Segoe UI
-        fonts
-            .families
-            .entry(FontFamily::Monospace)
-            .or_default()
-            .insert(0, SYSTEM_SANS_FONT_KEY.to_string());
-    }
-    if changed {
-        ctx.set_fonts(fonts);
-    }
+    Ok(handle)
 }
 
-fn register_font(fonts: &mut FontDefinitions, key: &str, family: FontFamily, bytes: Vec<u8>) {
-    fonts
-        .font_data
-        .insert(key.to_string(), Arc::new(FontData::from_owned(bytes)));
-    fonts
-        .families
-        .entry(family)
-        .or_default()
-        .insert(0, key.to_string());
+fn build_initial_state(bundle: ConfigBundle, launch: &LaunchOptions) -> UiState {
+    let mut state = UiState::new(bundle);
+    state.screenshot_mode = launch.screenshot_path.is_some();
+    if let Some(tab) = launch.initial_tab {
+        state.set_tab(tab);
+    }
+    let preview = launch.screenshot_preview.filter(|_| state.screenshot_mode).map(ScreenshotPreviewMode::to_fan_mode);
+    if let Some(mode) = preview {
+        state.active_fan_mode = mode;
+        state.screenshot_preview_override = Some(mode);
+        if let FanMode::Manual { cpu_level, gpu_level } = mode {
+            state.manual_cpu_level = cpu_level;
+            state.manual_gpu_level = gpu_level;
+        }
+        if matches!(mode, FanMode::Curve { .. }) {
+            state.bundle.user_settings.curve_chart_expanded = true;
+        }
+    }
+    state
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minimized_logon_launch_never_shows_the_flyout() {
+        let minimized = resolve_start_minimized(true, false, false, false);
+        assert!(minimized);
+        assert!(!should_show_at_startup(minimized, false));
+    }
+
+    #[test]
+    fn plain_launch_follows_the_user_setting() {
+        assert!(!should_show_at_startup(resolve_start_minimized(false, false, true, false), false));
+        assert!(should_show_at_startup(resolve_start_minimized(false, false, false, false), false));
+    }
+
+    #[test]
+    fn show_flag_overrides_minimized_preferences() {
+        assert!(should_show_at_startup(resolve_start_minimized(true, true, true, false), false));
+    }
+
+    #[test]
+    fn screenshot_mode_renders_offscreen_and_never_shows() {
+        assert!(!should_show_at_startup(resolve_start_minimized(false, true, false, true), true));
+    }
 }

@@ -1,76 +1,68 @@
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::path::Path;
 
-use egui::{Event, UserData, ViewportCommand};
+use windows::core::{Interface, PCWSTR};
+use windows::Win32::Foundation::GENERIC_WRITE;
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT};
+use windows::Win32::Graphics::Direct2D::{ID2D1RenderTarget, D2D1_RENDER_TARGET_PROPERTIES};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Imaging::{
+    CLSID_WICImagingFactory, GUID_ContainerFormatPng, GUID_WICPixelFormat32bppPBGRA, IWICBitmapFrameEncode,
+    IWICImagingFactory, WICBitmapCacheOnLoad, WICBitmapEncoderNoCache,
+};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 
-const MIN_POST_SNAPSHOT_FRAMES: u32 = 5;
-const MAX_CAPTURE_WAIT_MS: u64 = 6000;
-pub const CAPTURE_REPAINT_MS: u64 = 60;
+use crate::model::error::UiError;
+use crate::ui::d2d::wide_null;
+use crate::ui::renderer::{paint_into, FrameInput, Renderer};
 
-// --screenshot bayrağı için GPU kare tampon yakalayıcısı / GPU framebuffer screenshot capture
-pub struct ScreenshotCapture {
-    path: PathBuf,
-    post_snapshot_frames: u32,
-    requested: bool,
-    started_at: Instant,
+const BASE_DPI: f32 = 96.0;
+
+// Renders the flyout offscreen into a PNG (no window is ever shown); used for docs/screenshots
+pub fn save_png(renderer: &Renderer, input: &FrameInput<'_>, path: &Path) -> Result<(), UiError> {
+    let scale = input.state.bundle.app.shell.screenshot_scale.max(1.0);
+    let w = (input.layout.width * scale).ceil() as u32;
+    let h = (input.layout.height * scale).ceil() as u32;
+    let wic: IWICImagingFactory = unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
+        .map_err(|e| UiError::win("CoCreateInstance(WIC)", e))?;
+    let bitmap = unsafe { wic.CreateBitmap(w, h, &GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad) }
+        .map_err(|e| UiError::win("CreateBitmap", e))?;
+    let props = D2D1_RENDER_TARGET_PROPERTIES {
+        pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+        dpiX: BASE_DPI * scale,
+        dpiY: BASE_DPI * scale,
+        ..Default::default()
+    };
+    let rt: ID2D1RenderTarget = unsafe { renderer.factory.CreateWicBitmapRenderTarget(&bitmap, &props) }
+        .map_err(|e| UiError::win("CreateWicBitmapRenderTarget", e))?;
+    unsafe { rt.BeginDraw() };
+    paint_into(&rt, &renderer.formats, input)?;
+    unsafe { rt.EndDraw(None, None) }.map_err(|e| UiError::win("EndDraw", e))?;
+    encode_png(&wic, &bitmap.cast().map_err(|e| UiError::win("bitmap cast", e))?, (w, h), path)
 }
 
-impl ScreenshotCapture {
-    pub fn new(path: PathBuf) -> Self {
-        Self {
-            path,
-            post_snapshot_frames: 0,
-            requested: false,
-            started_at: Instant::now(),
-        }
+fn encode_png(
+    wic: &IWICImagingFactory,
+    source: &windows::Win32::Graphics::Imaging::IWICBitmapSource,
+    (w, h): (u32, u32),
+    path: &Path,
+) -> Result<(), UiError> {
+    let err = |what: &'static str| move |e: windows::core::Error| UiError::win(what, e);
+    let path_w = wide_null(&path.to_string_lossy());
+    unsafe {
+        let stream = wic.CreateStream().map_err(err("CreateStream"))?;
+        stream.InitializeFromFilename(PCWSTR(path_w.as_ptr()), GENERIC_WRITE.0).map_err(err("InitializeFromFilename"))?;
+        let encoder = wic.CreateEncoder(&GUID_ContainerFormatPng, std::ptr::null()).map_err(err("CreateEncoder"))?;
+        encoder.Initialize(&stream, WICBitmapEncoderNoCache).map_err(err("Encoder.Initialize"))?;
+        let mut frame: Option<IWICBitmapFrameEncode> = None;
+        encoder.CreateNewFrame(&mut frame, std::ptr::null_mut()).map_err(err("CreateNewFrame"))?;
+        let frame = frame.ok_or_else(|| UiError("CreateNewFrame returned no frame".into()))?;
+        frame.Initialize(None).map_err(err("Frame.Initialize"))?;
+        frame.SetSize(w, h).map_err(err("SetSize"))?;
+        let mut format = GUID_WICPixelFormat32bppPBGRA;
+        frame.SetPixelFormat(&mut format).map_err(err("SetPixelFormat"))?;
+        frame.WriteSource(source, std::ptr::null()).map_err(err("WriteSource"))?;
+        frame.Commit().map_err(err("Frame.Commit"))?;
+        encoder.Commit().map_err(err("Encoder.Commit"))?;
     }
-
-    // Gelen Screenshot olayını PNG olarak kaydeder ve pencereyi kapatır / Saves PNG and closes window
-    pub fn process_events(&mut self, ctx: &egui::Context) -> bool {
-        let captured = ctx.input(|input| {
-            input.events.iter().find_map(|ev| match ev {
-                Event::Screenshot { image, .. } => Some(image.clone()),
-                _ => None,
-            })
-        });
-        let Some(image) = captured else {
-            return false;
-        };
-        let _ = save_color_image_png(&self.path, &image);
-        ctx.send_viewport_cmd(ViewportCommand::Close);
-        true
-    }
-
-    // İlk canlı veri gelip boyandıktan sonra kare yakalama ister / Waits for live data then captures
-    pub fn maybe_request(&mut self, ctx: &egui::Context, has_snapshot: bool) {
-        if self.requested {
-            return;
-        }
-        if has_snapshot {
-            self.post_snapshot_frames = self.post_snapshot_frames.saturating_add(1);
-        }
-        let timed_out = self.started_at.elapsed() >= Duration::from_millis(MAX_CAPTURE_WAIT_MS);
-        if self.post_snapshot_frames >= MIN_POST_SNAPSHOT_FRAMES || timed_out {
-            self.requested = true;
-            ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::default()));
-        }
-    }
-}
-
-fn save_color_image_png(path: &Path, image: &egui::ColorImage) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-    }
-    image::save_buffer_with_format(
-        path,
-        image.as_raw(),
-        image.width() as u32,
-        image.height() as u32,
-        image::ColorType::Rgba8,
-        image::ImageFormat::Png,
-    )
-    .map_err(|e| e.to_string())
+    Ok(())
 }

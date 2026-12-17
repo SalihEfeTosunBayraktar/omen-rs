@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use omen_rs::config::{AppConfig, ConfigLoader};
-use omen_rs::hardware::mock_bios::MockBiosTransport;
+use omen_rs::backend::mock_bios::MockBiosTransport;
 use omen_rs::model::watchdog::{WatchdogState, WatchdogTickOutcome};
 use omen_rs::service::{EcWatchdog, FanController};
 

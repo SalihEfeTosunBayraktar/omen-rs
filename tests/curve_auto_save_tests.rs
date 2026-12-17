@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
-use std::sync::{mpsc, Arc};
+use std::sync::mpsc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
@@ -13,8 +12,9 @@ use omen_rs::model::telemetry::{
 };
 use omen_rs::model::watchdog::{ThermalGuardStatus, WatchdogState};
 use omen_rs::ui::app_actions::dispatch_ui_actions;
+use omen_rs::ui::worker::WorkerHandle;
 use omen_rs::ui::state::{
-    UiAction, UiState, WorkerCommand, WorkerEvent, WorkerHandle, WorkerSnapshot,
+    UiAction, UiState, WorkerCommand, WorkerEvent, WorkerSnapshot,
 };
 
 fn load_temp_bundle(tag: &str) -> (ConfigBundle, PathBuf) {
@@ -31,7 +31,7 @@ fn load_temp_bundle(tag: &str) -> (ConfigBundle, PathBuf) {
 fn mock_worker() -> (WorkerHandle, mpsc::Receiver<WorkerCommand>) {
     let (cmd_tx, cmd_rx) = mpsc::channel();
     let (_evt_tx, evt_rx) = mpsc::channel();
-    (WorkerHandle::from_channels(cmd_tx, evt_rx, Arc::new(AtomicBool::new(false))), cmd_rx)
+    (WorkerHandle::from_channels(cmd_tx, evt_rx), cmd_rx)
 }
 
 fn sample_snapshot(elevated: bool, conflict: bool) -> WorkerSnapshot {
@@ -60,7 +60,7 @@ fn sample_snapshot(elevated: bool, conflict: bool) -> WorkerSnapshot {
         watchdog_state: WatchdogState::Idle,
         thermal_guard_status: ThermalGuardStatus::Monitoring,
     };
-    WorkerSnapshot { monitor, history: vec![], self_ram_mb: 16.0, active_fan_mode: FanMode::Auto, elevated }
+    WorkerSnapshot { monitor, self_ram_mb: 16.0, active_fan_mode: FanMode::Auto, elevated }
 }
 
 #[test]

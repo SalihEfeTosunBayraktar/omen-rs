@@ -2,15 +2,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use omen_rs::config::{ConfigBundle, ConfigLoader};
-use omen_rs::hardware::mock_bios::{
+use omen_rs::backend::mock_bios::{
     MockBiosTransport, MockCoexistenceDetector, MockTelemetryProvider,
 };
-use omen_rs::hardware::ProcessCoexistenceDetector;
+use omen_rs::backend::ProcessCoexistenceDetector;
 use omen_rs::model::telemetry::{
     CoexistenceProcess, CoexistenceStats, CpuTelemetry, GpuTelemetry, MemoryTelemetry, PowerSource,
     PowerTelemetry, SystemTelemetry,
 };
-use omen_rs::service::{format_probe_report, MonitorService, RingBuffer};
+use omen_rs::service::{format_probe_report, MonitorService};
 
 fn load_bundle() -> ConfigBundle {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("config");
@@ -56,19 +56,7 @@ fn sample_coexistence() -> CoexistenceStats {
 }
 
 #[test]
-fn ring_buffer_evicts_oldest_when_capacity_exceeded() {
-    let mut ring = RingBuffer::new(3);
-    for val in 1..=5 {
-        ring.push(val);
-    }
-    assert_eq!(ring.len(), 3);
-    let collected: Vec<i32> = ring.iter().copied().collect();
-    assert_eq!(collected, vec![3, 4, 5]);
-    assert_eq!(ring.latest(), Some(&5));
-}
-
-#[test]
-fn monitor_service_records_history_and_formats_localized_probe() {
+fn monitor_service_samples_hardware_and_formats_localized_probe() {
     let bundle = load_bundle();
     let bios = MockBiosTransport::victus_8c9c(&bundle.app, 1);
     let telemetry = MockTelemetryProvider {
@@ -79,11 +67,10 @@ fn monitor_service_records_history_and_formats_localized_probe() {
     };
     let mut svc = MonitorService::new(bios, telemetry, coexistence, bundle.app.clone(), true);
 
-    let snap = svc.sample_with_timestamp(Instant::now(), 1000);
+    let snap = svc.sample(Instant::now());
     assert!(snap.hardware.is_some());
     assert!(snap.hardware_error.is_none());
-    assert_eq!(svc.history().len(), 1);
-    assert_eq!(svc.history().latest().unwrap().cpu_fan_rpm, Some(2400));
+    assert_eq!(snap.hardware.as_ref().and_then(|h| h.cpu_fan_rpm), Some(2400));
 
     let tr_report = format_probe_report(&snap, &bundle.i18n, "tr", true);
     assert!(tr_report.contains("Omen-RS Donanım Tanı Raporu"));
@@ -105,7 +92,7 @@ fn monitor_service_handles_non_elevated_access_denied_gracefully() {
     };
     let mut svc = MonitorService::new(bios, telemetry, coexistence, bundle.app.clone(), true);
 
-    let snap = svc.sample_with_timestamp(Instant::now(), 2000);
+    let snap = svc.sample(Instant::now());
     assert!(snap.hardware.is_none());
     assert!(snap.hardware_error.is_some());
     assert_eq!(snap.telemetry.hostname, "VICTUS-TEST");
@@ -126,16 +113,16 @@ fn monitor_service_honors_hardware_and_coexistence_intervals() {
     let mut svc = MonitorService::new(bios, telemetry, coexistence, bundle.app.clone(), true);
 
     let t0 = Instant::now();
-    let _ = svc.sample_with_timestamp(t0, 1000);
+    let _ = svc.sample(t0);
     let initial_calls = svc.controller().bios().recorded_calls().len();
     assert!(initial_calls > 0);
 
     // hardware_interval_ms (2000ms) dolmadan WMI tekrar çağrılmamalı / Cached before interval elapses
-    let _ = svc.sample_with_timestamp(t0 + Duration::from_millis(500), 1001);
+    let _ = svc.sample(t0 + Duration::from_millis(500));
     assert_eq!(svc.controller().bios().recorded_calls().len(), initial_calls);
 
     // Süre dolunca WMI yeniden sorgulanmalı / Re-polled once hardware interval elapses
-    let _ = svc.sample_with_timestamp(t0 + Duration::from_millis(2100), 1003);
+    let _ = svc.sample(t0 + Duration::from_millis(2100));
     assert!(svc.controller().bios().recorded_calls().len() > initial_calls);
 }
 

@@ -9,12 +9,12 @@ use std::time::{Duration, Instant};
 const PROBE_CPU_WARMUP_MS: u64 = 120;
 
 use omen_rs::config::{ConfigBundle, ConfigLoader, UserSettings};
-use omen_rs::hardware::{
+use omen_rs::backend::{
     BiosTransport, ProcessCoexistenceDetector, SystemTelemetryProvider, WindowsWmiBios,
 };
 use omen_rs::service::{format_probe_report, run_boot_safe_live, MonitorService};
 use omen_rs::ui::actions::{NavTab, ScreenshotPreviewMode};
-use omen_rs::ui::{launch_gui, resolve_start_minimized, GuiLaunchOptions};
+use omen_rs::ui::{resolve_start_minimized, run_app, LaunchOptions};
 
 // Uygulama kompozisyon kökü / Composition root dispatching GUI, --probe, --screenshot, or --help
 fn main() -> ExitCode {
@@ -43,7 +43,7 @@ fn main() -> ExitCode {
         return run_boot_safe_cli(&bundle);
     }
     let launch = parse_launch_options(&args, &mut bundle, lang);
-    match launch_gui(bundle, launch) {
+    match run_app(bundle, launch) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             attach_parent_console();
@@ -57,7 +57,7 @@ fn parse_launch_options(
     args: &[String],
     bundle: &mut ConfigBundle,
     lang: String,
-) -> GuiLaunchOptions {
+) -> LaunchOptions {
     let meta = bundle.app.app.clone();
     let screenshot_path = flag_value(args, &meta.cli_screenshot_flag).map(PathBuf::from);
     if screenshot_path.is_some() {
@@ -75,7 +75,7 @@ fn parse_launch_options(
         bundle.user_settings.start_minimized,
         screenshot_path.is_some(),
     );
-    GuiLaunchOptions { screenshot_path, initial_tab, screenshot_preview, start_minimized }
+    LaunchOptions { screenshot_path, initial_tab, screenshot_preview, start_minimized }
 }
 
 fn parse_tab_launch(

@@ -3,7 +3,7 @@ use crate::config::fan_curve_config::FanCurveSection;
 use crate::model::fan_curve::{FanCurveConfig, FanCurvePresetId};
 use crate::model::hardware::{FanMode, ThermalProfile};
 use crate::service::curve_evaluator::sanitize_curve;
-use crate::ui::worker_protocol::WorkerCommand;
+use crate::service::worker_protocol::WorkerCommand;
 
 const PREVIEW_FAN_LEVEL: u8 = 28;
 
@@ -20,15 +20,11 @@ impl NavTab {
     // --tab CLI argümanını config tab adlarından ve eski takma adlardan çözer / Resolves --tab CLI value
     pub fn from_cli_name(name: &str, meta: &AppMetadata) -> Option<Self> {
         if name.eq_ignore_ascii_case(&meta.tab_main)
-            || name.eq_ignore_ascii_case(&meta.tab_dashboard)
-            || name.eq_ignore_ascii_case(&meta.tab_thermal)
             || name.eq_ignore_ascii_case(&meta.tab_manual)
             || name.eq_ignore_ascii_case(&meta.tab_curve)
         {
             Some(Self::Main)
-        } else if name.eq_ignore_ascii_case(&meta.tab_settings)
-            || name.eq_ignore_ascii_case(&meta.tab_coexistence)
-        {
+        } else if name.eq_ignore_ascii_case(&meta.tab_settings) {
             Some(Self::Settings)
         } else {
             None

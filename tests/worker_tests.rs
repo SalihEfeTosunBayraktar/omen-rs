@@ -4,7 +4,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use omen_rs::config::{AppConfig, ConfigLoader};
-use omen_rs::hardware::mock_bios::{
+use omen_rs::backend::mock_bios::{
     MockBiosTransport, MockCoexistenceDetector, MockTelemetryProvider,
 };
 use omen_rs::model::error::HardwareError;
@@ -14,9 +14,8 @@ use omen_rs::model::telemetry::{
 };
 use omen_rs::model::watchdog::WatchdogState;
 use omen_rs::service::MonitorService;
-use omen_rs::ui::worker::{
-    EndSessionHandback, ShutdownSignal, WorkerCommand, WorkerEvent, WorkerRunner,
-    END_SESSION_WAIT_MS,
+use omen_rs::service::worker::{
+    WorkerCommand, WorkerEvent, WorkerRunner,
 };
 
 fn fast_config() -> AppConfig {
@@ -146,28 +145,16 @@ fn safe_mode_pauses_and_resumes_watchdog_and_shutdown_restores_auto() {
 }
 
 #[test]
-fn end_session_handback_signals_worker_shutdown_and_bounds_timeout_when_absent() {
+fn run_loop_exits_on_shutdown_after_restoring_bios_auto() {
     let cfg = fast_config();
-    let (runner, _evt_rx) = build_runner(&cfg, false);
-    let signal = ShutdownSignal::new();
-    let mut runner = runner.with_shutdown_signal(signal.clone());
+    let (mut runner, _evt_rx) = build_runner(&cfg, false);
     let (cmd_tx, cmd_rx) = mpsc::channel();
-    let handback = EndSessionHandback::new(cmd_tx.clone(), signal);
-
     let worker_thread = thread::spawn(move || {
         runner.run(cmd_rx);
         runner.service().controller().active_mode()
     });
     let _ = cmd_tx.send(WorkerCommand::SetFanManual { cpu_level: 32, gpu_level: 32 });
-    let completed = handback.trigger_and_wait(Duration::from_millis(END_SESSION_WAIT_MS));
-    assert!(completed, "EndSessionHandback must return true once shutdown_handback finishes");
+    let _ = cmd_tx.send(WorkerCommand::Shutdown);
     let final_mode = worker_thread.join().expect("worker thread should exit cleanly");
     assert_eq!(final_mode, FanMode::Auto, "shutdown_handback must restore BIOS Auto");
-
-    // İşçi yokken bekleme zaman aşımıyla güvenli biçimde sınırlandırılır / Bounds wait if worker absent
-    let (orphan_tx, _orphan_rx) = mpsc::channel();
-    let orphan = EndSessionHandback::new(orphan_tx, ShutdownSignal::new());
-    let t0 = Instant::now();
-    assert!(!orphan.trigger_and_wait(Duration::from_millis(40)));
-    assert!(t0.elapsed() < Duration::from_millis(400));
 }

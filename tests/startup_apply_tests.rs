@@ -4,7 +4,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use omen_rs::config::{AppConfig, ConfigBundle, ConfigLoader, UserSettings};
-use omen_rs::hardware::mock_bios::{
+use omen_rs::backend::mock_bios::{
     MockBiosTransport, MockCoexistenceDetector, MockTelemetryProvider,
 };
 use omen_rs::model::hardware::{FanMode, SavedFanMode, ThermalProfile};
@@ -13,7 +13,7 @@ use omen_rs::model::telemetry::{
 };
 use omen_rs::service::{run_boot_safe, MonitorService};
 use omen_rs::ui::state::UiState;
-use omen_rs::ui::worker::{StartupApplyConfig, WorkerCommand, WorkerEvent, WorkerRunner};
+use omen_rs::service::worker::{StartupApplyConfig, WorkerCommand, WorkerEvent, WorkerRunner};
 
 fn config_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("config")

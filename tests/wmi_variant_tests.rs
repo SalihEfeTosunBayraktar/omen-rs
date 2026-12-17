@@ -1,6 +1,6 @@
 #[cfg(windows)]
 mod windows_variant_tests {
-    use omen_rs::hardware::wmi_variant::{bytes_to_variant, u32_to_variant, variant_to_bytes};
+    use omen_rs::backend::wmi_variant::{bytes_to_variant, u32_to_variant, variant_to_bytes};
     use omen_rs::model::error::HardwareError;
 
     #[test]

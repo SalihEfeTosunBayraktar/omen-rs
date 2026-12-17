@@ -6,9 +6,9 @@ use crate::model::watchdog::ThermalGuardStatus;
 use crate::service::curve_evaluator::select_sensor_temp;
 pub use crate::ui::actions::{translate_write_action, NavTab, ScreenshotPreviewMode, UiAction};
 pub use crate::ui::profile_state::ProfileBarState;
-pub use crate::ui::worker::{
+pub use crate::service::worker::{
     feedback_from_service_error, is_feedback_resolved, measure_self_ram_mb, ActionFeedback,
-    FeedbackOrigin, WorkerCommand, WorkerEvent, WorkerHandle, WorkerSnapshot,
+    FeedbackOrigin, WorkerCommand, WorkerEvent, WorkerSnapshot,
 };
 
 // Saf ve test edilebilir arayüz durum makinesi / Pure, unit-testable desktop UI state machine

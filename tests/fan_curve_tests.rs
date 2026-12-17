@@ -4,8 +4,8 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use omen_rs::config::{AppConfig, ConfigBundle, ConfigLoader, UserSettings};
-use omen_rs::hardware::mock_bios::{MockBiosTransport, MockCoexistenceDetector};
-use omen_rs::hardware::TelemetryProvider;
+use omen_rs::backend::mock_bios::{MockBiosTransport, MockCoexistenceDetector};
+use omen_rs::backend::TelemetryProvider;
 use omen_rs::model::fan_curve::{FanCurveConfig, FanCurvePoint, FanCurvePresetId, FanCurveSensor};
 use omen_rs::model::hardware::FanMode;
 use omen_rs::model::telemetry::{
@@ -19,7 +19,7 @@ use omen_rs::service::curve_evaluator::{
 };
 use omen_rs::service::MonitorService;
 use omen_rs::ui::state::{UiAction, UiState, WorkerCommand, WorkerEvent, WorkerSnapshot};
-use omen_rs::ui::worker::WorkerRunner;
+use omen_rs::service::worker::WorkerRunner;
 
 struct SharedTelemetry(Arc<Mutex<SystemTelemetry>>);
 
@@ -233,7 +233,7 @@ fn ogh_override_confirmation_gates_apply_fan_curve() {
             watchdog_state: WatchdogState::Idle,
             thermal_guard_status: ThermalGuardStatus::Monitoring,
         },
-        history: vec![],
+       
         self_ram_mb: 18.0,
         active_fan_mode: FanMode::Auto,
         elevated: true,
