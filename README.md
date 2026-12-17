@@ -1,45 +1,70 @@
 <div align="center">
 
-# omen-rs
+<img src="assets/logo.png" alt="omen-rs logo" width="96" height="96" />
 
-**Lightweight native Rust hardware monitor & fan controller for HP Victus / OMEN laptops.**
+<h1>omen-rs</h1>
 
-[![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6.svg)](#supported-hardware--safety-notice)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![RAM](https://img.shields.io/badge/Tray%20RAM-~10--15%20MB-38BDF8.svg)](#omen-rs-vs-hp-omen-gaming-hub)
+<p>
+  <strong>Native Rust fan controller &amp; hardware monitor tray flyout for HP Victus / OMEN laptops.</strong><br />
+  Replaces the ~400 MB OMEN Gaming Hub stack with a single ~1.9 MB <code>.exe</code> that fixes the 120 s EC fan-drop watchdog.
+</p>
 
-*Native English & Turkish UI localization (`--lang en` / `--lang tr`, switchable live in Settings).*
+<p>
+  <a href="https://github.com/SalihEfeTosunBayraktar/omen-rs/releases/latest"><img src="https://img.shields.io/badge/release-v0.1.0-E9536A?style=flat-square" alt="Release v0.1.0" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0067C0?style=flat-square" alt="Windows 10 / 11" />
+  <img src="https://img.shields.io/badge/size-~1.9%20MB-2ea043?style=flat-square" alt="Size ~1.9 MB" />
+  <img src="https://img.shields.io/badge/built%20with-Rust-dea584?style=flat-square" alt="Built with Rust" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b949e?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p>
+  <strong>English</strong> &middot; <a href="README.tr.md">Türkçe</a>
+</p>
+
+<p>
+  <a href="https://github.com/SalihEfeTosunBayraktar/omen-rs/releases/latest">
+    <img src="https://img.shields.io/badge/Download-omen--rs.exe%20(v0.1.0)-E9536A?style=for-the-badge" alt="Download omen-rs.exe (v0.1.0)" />
+  </a>
+</p>
 
 </div>
 
 ---
 
-HP OMEN Gaming Hub (OGH) routinely consumes **300–438 MB of RAM** across Electron/WebView background processes just to manage fan curves and thermal profiles. `omen-rs` replaces that bloat with a lightweight native Rust desktop binary that idles at **~10–15 MB working set** in the system tray / after working-set trim, speaks directly to HP's `root\WMI:hpqBIntM` BIOS interface, and fixes the notorious HP Victus `8C9C` **120-second EC watchdog fan-drop bug** with a 45-second keep-alive pulse, safe 3-step `MaxFan -> Auto` handback, and an automatic `ThermalGuard` failsafe.
-
----
-
 ## Screenshots
 
-### Windows 11 Tray Flyout (OMEN Crimson Dark & Daylight Light)
-
-| Main Flyout — Auto (Dark) | Main Flyout — Auto (Light) | Manual Linked Sliders |
-| :---: | :---: | :---: |
-| ![omen-rs Flyout Main Dark](docs/screenshots/flyout-main.png) | ![omen-rs Flyout Main Light](docs/screenshots/flyout-light.png) | ![omen-rs Flyout Manual](docs/screenshots/flyout-manual.png) |
-
-### Interactive Fan Curve Editor & In-Flyout Settings
-
-| Custom Fan Curve | In-Flyout Settings & OGH Coexistence |
-| :---: | :---: |
-| ![omen-rs Flyout Curve](docs/screenshots/flyout-curve.png) | ![omen-rs Flyout Settings](docs/screenshots/flyout-settings.png) |
-
-> *Memory note:* When the OpenGL flyout first opens (as captured in `flyout-settings.png` right after startup, before the automatic working-set trim runs), GPU driver and UI surface buffers temporarily allocate higher working-set RAM. Once dismissed to the system tray (by clicking outside or pressing `Esc`), GPU repaints pause completely and Windows working-set trimming brings `omen-rs` down to **~10–15 MB**.
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/main-dark.png" alt="Main flyout (Dark)" width="320" /><br />
+      <sub><strong>Main Flyout</strong> &mdash; Live telemetry, fan modes, thermal profile</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/main-light.png" alt="Light theme" width="320" /><br />
+      <sub><strong>Light Theme</strong> &mdash; 4 dark themes + 1 light, EN/TR</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/curve-dark.png" alt="Custom fan curve" width="320" /><br />
+      <sub><strong>Custom Fan Curve</strong> &mdash; Draggable nodes, presets, saved profiles</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/settings-dark.png" alt="Settings" width="320" /><br />
+      <sub><strong>Settings</strong> &mdash; Autostart, safety toggles, OGH coexistence</sub>
+    </td>
+  </tr>
+</table>
 
 ---
+
+## Why `omen-rs`?
+
+HP OMEN Gaming Hub (OGH) routinely keeps **300–438 MB of RAM** busy across Electron/WebView background processes just to manage fan curves and thermal profiles. `omen-rs` is a single native Rust binary (Win32 + Direct2D/DirectWrite) that idles hidden in the tray at **~24 MB private memory, ~0% CPU**, speaks directly to HP's `root\WMI:hpqBIntM` BIOS interface, and fixes the HP Victus `8C9C` **120-second EC watchdog fan-drop bug** with a 45-second keep-alive pulse, a safe 3-step `MaxFan -> Auto` handback, and an automatic `ThermalGuard` failsafe.
 
 ## Key Features
 
-- **Native Windows 11 Tray Flyout UI**: Compact 404 px frameless flyout anchored bottom-right above the taskbar (`DWMWA_WINDOW_CORNER_PREFERENCE` + `WS_EX_TOOLWINDOW`), dynamically resizing to the active mode (`Auto`, `Manual`, `Curve`, `Max`, `Settings`), auto-hiding on outside click or `Esc`, and idling at **~10–15 MB** working set RAM in the tray (zero Electron or WebView2 runtime).
+- **Native Windows 11 Tray Flyout UI**: Compact 372 px Win32 + Direct2D/DirectWrite flyout anchored bottom-right above the taskbar (`WS_EX_TOOLWINDOW`, DWM rounded corners), resizing to the active mode (`Auto`, `Manual`, `Curve`, `Max`, `Settings`), hiding on outside click or `Esc`, and never shown at logon when started with `--minimized` (tray icon re-added after Explorer restarts).
 - **Compact Live Telemetry & Linked Manual Sliders**: At-a-glance CPU, GPU, RAM, and Fan RPM strip, 4-mode segmented selector, linked/independent CPU & GPU manual fan sliders with instant commit, and a quick bottom footer for keyboard backlight and battery/AC status.
 - **Direct HP WMI BIOS Control (`root\WMI:hpqBIntM`)**: Native Windows COM integration tailored for **HP Victus 16-s1xxx (`8C9C`)**, dynamically detecting Thermal Policy V0/V1 (`0x28[3]`) and hardware fan table bounds (`0x2F`) at runtime.
 - **Zero-Fan-Drop Safety Architecture**:
@@ -52,7 +77,7 @@ HP OMEN Gaming Hub (OGH) routinely consumes **300–438 MB of RAM** across Elect
   - Windows Task Scheduler autostart: `OmenRS_Autostart` (`HighestAvailable` logon task, minimized to tray) + `OmenRS_BootSafe` (`SYSTEM` boot task restoring safe thermal control on the lock screen via `--apply-boot-safe`).
   - Native Win32 system tray with live telemetry tooltip and `WM_ENDSESSION` BIOS Auto handback on Windows shutdown or sign-out.
 - **5 Accessible Themes & Full EN/TR Localization**: 4 dark themes (`OMEN Crimson`, `Victus Midnight`, `Cyber Violet`, `Emerald Stealth`) + 1 light theme (`Daylight Light`), all WCAG 2.1 AA contrast-verified, with zero hardcoded UI strings (`config/i18n.json`, `config/theme.json`, `config/app.toml`).
-- **Safe HP OGH Coexistence Monitor**: Detects running OGH processes (`OmenCommandCenterBackground`, `OMENOverlay`, `OmenInstallMonitor`), shows live RAM savings, optionally prompts before WMI override, and offers a one-click user-triggered OGH process terminator.
+- **Safe HP OGH Coexistence Monitor**: Detects running OGH processes (`OmenCommandCenterBackground`, `OMENOverlay`, `OmenInstallMonitor`), optionally prompts before WMI override, and offers a user-triggered OGH process terminator.
 
 ---
 
@@ -60,8 +85,8 @@ HP OMEN Gaming Hub (OGH) routinely consumes **300–438 MB of RAM** across Elect
 
 | Aspect | `omen-rs` | HP OMEN Gaming Hub |
 | --- | --- | --- |
-| **Memory Footprint** | **~10–15 MB** working set in tray / after trim (zero WebView2/Electron) | ~300–438 MB across background processes |
-| **Architecture** | Single native Rust binary (`egui` + Win32 + COM WMI + NVML) | Electron / WebView2 + multiple background services |
+| **Memory Footprint** | **~24 MB** private / ~4 MB working set hidden in tray (zero WebView2/Electron) | ~300–438 MB across background processes |
+| **Architecture** | Single native Rust binary (Win32 + Direct2D/DirectWrite + COM WMI + NVML) | Electron / WebView2 + multiple background services |
 | **120 s EC Watchdog & Fan Safety** | 45 s keep-alive, `ThermalGuard` stall/runaway failsafe, airflow-preserving `MaxFan -> Auto` handback, `WM_ENDSESSION` restore | Proprietary closed-source service |
 | **Autostart & Lock Screen** | Native Task Scheduler (`HighestAvailable` logon + `SYSTEM` boot-safe task), no background telemetry bloat | Always-on multi-service stack + store/overlay hooks |
 | **Configuration & Portability** | Human-readable `config/*.toml` & `*.json`, portable folder deployment | Store-installed, cloud-coupled |
@@ -126,8 +151,8 @@ User preferences (`config/user_settings.toml`) are created automatically on firs
 | `--show` | Force the tray flyout visible on launch (overrides `start_minimized`) |
 | `--lang <tr\|en>` | Override UI / probe language (`tr` or `en`) |
 | `--theme <id>` | Override theme (`omen_crimson`, `victus_midnight`, `cyber_violet`, `emerald_stealth`, `daylight_light`) |
-| `--tab <name>` | Open directly on `main`, `settings` (or `manual`/`curve` in `--screenshot` preview mode; legacy `dashboard`/`thermal`/`coexistence` aliases remain supported) |
-| `--screenshot <path.png>` | Render live flyout UI with clean defaults, save a privacy-safe PNG, and exit |
+| `--tab <name>` | Open directly on `main`, `settings` (or `manual`/`curve` in `--screenshot` preview mode) |
+| `--screenshot <path.png>` | Render the flyout offscreen from live telemetry (read-only, no window), save a privacy-safe PNG, and exit |
 | `--apply-boot-safe` | Restore safe BIOS Auto fan control and exit (used by `OmenRS_BootSafe` task) |
 | `--help` | Print localized CLI usage help |
 
@@ -135,17 +160,15 @@ User preferences (`config/user_settings.toml`) are created automatically on firs
 
 ## Architecture & Configuration
 
-`omen-rs` follows strict unidirectional layering (UI -> Service -> Hardware -> Model) with all operational constants, opcodes, themes, and strings externalized under `config/`:
+`omen-rs` follows strict unidirectional layering (UI -> Service -> Backend -> Model), split into a library crate (`src/lib.rs`) and a thin binary (`src/main.rs`), with all operational constants, opcodes, themes, and strings externalized under `config/`:
 
 ```text
 omen-rs/
-├── build.rs                 # Embeds Windows .ico + optional requireAdministrator UAC manifest
-├── assets/
-│   ├── icon/                # Multi-resolution .ico and UAC manifest
-│   └── icons/               # Custom monochrome SVG UI icons
+├── build.rs                 # winresource: multi-res .ico, version info, optional requireAdministrator manifest
+├── assets/                  # omen-rs.ico, logo.png, UAC manifest (examples/generate_icon.rs regenerates both images)
 ├── config/
 │   ├── app.toml             # WMI opcodes, safety bounds, watchdog & ThermalGuard thresholds
-│   ├── theme.json           # 5 WCAG 2.1 AA color palettes, typography, spacing & layout tokens
+│   ├── theme.json           # 5 WCAG 2.1 AA palettes (neutral + one accent), fonts & layout tokens
 │   └── i18n.json            # Full English & Turkish localization dictionary
 ├── docs/
 │   ├── HARDWARE.md          # HP Victus 16-s1xxx (8C9C) WMI BIOS protocol & watchdog spec
@@ -153,10 +176,10 @@ omen-rs/
 ├── src/
 │   ├── model/               # Pure domain types, fan curves, telemetry & typed errors
 │   ├── config/              # TOML/JSON config loaders, validators & atomic settings store
-│   ├── hardware/            # COM WMI BIOS, NVML, Win32 sysinfo, OGH detector, Task Scheduler
-│   ├── service/             # FanController, KeepAliveWatchdog, CurveEvaluator, ThermalGuard
-│   └── ui/                  # egui desktop views, curve canvas, Win32 tray & background worker
-└── tests/                   # Hardware-free integration & unit tests (codec, safety, UI, tray)
+│   ├── backend/             # COM WMI BIOS, NVML, Win32 sysinfo, OGH detector, Task Scheduler
+│   ├── service/             # FanController, watchdog, ThermalGuard, curve evaluator, background worker
+│   └── ui/                  # Win32 flyout + tray, layout items, Direct2D renderer, input mapping
+└── tests/                   # Hardware-free integration & unit tests (codec, safety, worker, flyout layout, themes)
 ```
 
 ---
