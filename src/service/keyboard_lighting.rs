@@ -54,6 +54,16 @@ pub fn write_colors<B: BiosTransport>(bios: &B, config: &AppConfig, colors: &[Rg
     bios.call_wmi(wmi.commands.keyboard, wmi.command_types.set_color_table, &payload, WmiOutSize::Bytes0).map(|_| ())
 }
 
+// Backlight shown in the UI. 0xE4 is a definite "on"; the BIOS reports 0x00 both for "off" and before
+// the first write after boot, so that reading falls back to the last written state, then the default.
+// None (read failed, no backlight support) stays None so the toggle is hidden.
+pub fn resolve_backlight(reported_on: Option<bool>, saved: Option<bool>, default_on: bool) -> Option<bool> {
+    match reported_on? {
+        true => Some(true),
+        false => Some(saved.unwrap_or(default_on)),
+    }
+}
+
 // Colour writes share the controller's safe-mode lock with every other BIOS write
 pub fn set_colors<B: BiosTransport>(ctrl: &FanController<B>, colors: &[Rgb]) -> Result<(), ServiceError> {
     if ctrl.is_safe_mode() {
@@ -75,6 +85,7 @@ mod tests {
             max_zones: 4,
             per_key_topology: 3,
             min_brightness: 10,
+            backlight_default_on: true,
             presets: Vec::new(),
         }
     }
@@ -98,6 +109,25 @@ mod tests {
         table[0] = 5;
         assert_eq!(decode_color_table(&table, &kb()), None);
         assert_eq!(decode_color_table(&[4, 0, 0], &kb()), None);
+    }
+
+    #[test]
+    fn backlight_reported_on_is_authoritative() {
+        assert_eq!(resolve_backlight(Some(true), Some(false), false), Some(true));
+        assert_eq!(resolve_backlight(Some(true), None, false), Some(true));
+    }
+
+    #[test]
+    fn backlight_zero_reading_falls_back_to_saved_then_default() {
+        assert_eq!(resolve_backlight(Some(false), Some(true), false), Some(true));
+        assert_eq!(resolve_backlight(Some(false), Some(false), true), Some(false));
+        assert_eq!(resolve_backlight(Some(false), None, true), Some(true));
+        assert_eq!(resolve_backlight(Some(false), None, false), Some(false));
+    }
+
+    #[test]
+    fn backlight_unreadable_stays_hidden() {
+        assert_eq!(resolve_backlight(None, Some(true), true), None);
     }
 
     #[test]

@@ -178,3 +178,40 @@ fn old_settings_without_keyboard_section_still_load() {
     assert_eq!((loaded.keyboard.colors.len(), loaded.keyboard.brightness), (0, 100));
     let _ = fs::remove_dir_all(dir);
 }
+
+fn set_reported_backlight(state: &mut UiState, on: bool) {
+    if let Some(hw) = state.snapshot.as_mut().and_then(|s| s.hardware.as_mut()) {
+        hw.backlight_on = Some(on);
+    }
+}
+
+#[test]
+fn toggle_with_zero_bios_reading_follows_last_written_state_and_persists_it() {
+    let (mut state, dir) = live_state("backlight");
+    let (worker, rx) = mock_worker();
+    set_reported_backlight(&mut state, false);
+    assert_eq!(state.keyboard_backlight_on(), Some(true), "unwritten + 0x00 reading uses the config default");
+    let actions = click_actions(&mut state, HitTarget::Backlight);
+    assert!(matches!(actions.as_slice(), [UiAction::SetBacklight(false)]));
+    dispatch_ui_actions(&mut state, &worker, None, actions);
+    assert_eq!(rx.try_recv(), Ok(WorkerCommand::SetBacklight(false)));
+    assert_eq!(state.keyboard_backlight_on(), Some(false));
+    let path = state.bundle.config_dir.join(&state.bundle.app.app.user_settings_file);
+    let saved = UserSettings::load_or_default(&path, &state.bundle.app).expect("reload");
+    assert_eq!(saved.keyboard.backlight, Some(false));
+    set_reported_backlight(&mut state, true);
+    assert_eq!(state.keyboard_backlight_on(), Some(true), "a reported 0xE4 always wins");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn backlight_startup_restore_runs_once_and_needs_a_saved_state() {
+    let (mut state, dir) = live_state("backlight_startup");
+    assert_eq!(state.backlight_startup_command(), None, "nothing saved yet");
+    let (mut saved, dir2) = live_state("backlight_startup_saved");
+    saved.bundle.user_settings.keyboard.backlight = Some(false);
+    assert_eq!(saved.backlight_startup_command(), Some(WorkerCommand::SetBacklight(false)));
+    assert_eq!(saved.backlight_startup_command(), None);
+    let _ = fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(dir2);
+}

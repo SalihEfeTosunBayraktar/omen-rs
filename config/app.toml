@@ -246,4 +246,7 @@ rgb_offset = 25
 max_zones = 4
 per_key_topology = 3
 min_brightness = 10
+# The BIOS reads 0x00 for "off" and also before the first write after boot, so 0x00 is ambiguous:
+# it falls back to the last state omen-rs wrote, or to this value when nothing was written yet
+backlight_default_on = true
 presets = ["#FF2D3C", "#FF7A1A", "#FFD21F", "#3DDC84", "#1FC8FF", "#3A5BFF", "#A64DFF", "#FFFFFF"]

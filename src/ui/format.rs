@@ -83,7 +83,7 @@ pub fn battery_text(state: &UiState) -> Option<(String, bool)> {
 }
 
 pub fn backlight_on(state: &UiState) -> Option<bool> {
-    state.snapshot.as_ref()?.hardware.as_ref()?.backlight_on
+    state.keyboard_backlight_on()
 }
 
 // The single banner shown above the fan controls, most critical first

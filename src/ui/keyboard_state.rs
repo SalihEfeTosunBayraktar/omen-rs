@@ -1,4 +1,4 @@
-use crate::service::keyboard_lighting::{scale_colors, Rgb};
+use crate::service::keyboard_lighting::{resolve_backlight, scale_colors, Rgb};
 use crate::ui::state::{ActionFeedback, FeedbackOrigin, UiState, WorkerCommand};
 
 // Transient keyboard panel state; colours and brightness themselves live in user settings
@@ -8,6 +8,7 @@ pub struct KeyboardUi {
     // Zone a picked colour goes to; None paints every zone
     pub zone: Option<usize>,
     restored: bool,
+    backlight_restored: bool,
 }
 
 impl UiState {
@@ -21,6 +22,30 @@ impl UiState {
         let hw = self.keyboard_hardware_colors()?;
         let saved = self.bundle.user_settings.keyboard.zone_colors().filter(|c| c.len() == hw.len());
         Some(saved.unwrap_or_else(|| hw.clone()))
+    }
+
+    // Toggle state: the BIOS reading resolved against the last state omen-rs wrote
+    pub fn keyboard_backlight_on(&self) -> Option<bool> {
+        let reported = self.snapshot.as_ref()?.hardware.as_ref()?.backlight_on;
+        resolve_backlight(reported, self.bundle.user_settings.keyboard.backlight, self.bundle.app.keyboard.backlight_default_on)
+    }
+
+    pub fn set_saved_backlight(&mut self, on: bool) {
+        self.bundle.user_settings.keyboard.backlight = Some(on);
+        self.draft_settings.keyboard.backlight = Some(on);
+    }
+
+    // One-shot startup re-apply of the last written backlight state, same guards as the colours
+    pub fn backlight_startup_command(&mut self) -> Option<WorkerCommand> {
+        self.keyboard_backlight_on()?;
+        if std::mem::replace(&mut self.keyboard_ui.backlight_restored, true) {
+            return None;
+        }
+        let s = &self.bundle.user_settings;
+        if !s.auto_apply_on_startup || s.safe_mode || !self.elevated || self.screenshot_mode {
+            return None;
+        }
+        s.keyboard.backlight.map(WorkerCommand::SetBacklight)
     }
 
     pub fn keyboard_brightness(&self) -> u8 {

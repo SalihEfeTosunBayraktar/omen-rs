@@ -73,6 +73,10 @@ impl UiState {
                 self.set_saved_fan_mode(mode);
                 true
             }
+            WorkerCommand::SetBacklight(on) => {
+                self.set_saved_backlight(*on);
+                true
+            }
             _ => false,
         };
         if changed {

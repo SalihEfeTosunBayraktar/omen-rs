@@ -11,6 +11,7 @@ pub struct KeyboardConfig {
     pub max_zones: usize,
     pub per_key_topology: u8,
     pub min_brightness: u8,
+    pub backlight_default_on: bool,
     pub presets: Vec<String>,
 }
 
@@ -38,11 +39,14 @@ pub struct KeyboardSettings {
     pub colors: Vec<String>,
     #[serde(default = "default_brightness")]
     pub brightness: u8,
+    // Last backlight state omen-rs wrote; the BIOS read is ambiguous when it reports 0x00
+    #[serde(default)]
+    pub backlight: Option<bool>,
 }
 
 impl Default for KeyboardSettings {
     fn default() -> Self {
-        Self { colors: Vec::new(), brightness: default_brightness() }
+        Self { colors: Vec::new(), brightness: default_brightness(), backlight: None }
     }
 }
 

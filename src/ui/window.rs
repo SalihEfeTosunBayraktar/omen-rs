@@ -114,9 +114,8 @@ impl FlyoutApp {
             return self.advance_screenshot();
         }
         // A hidden logon start releases its startup working set once the first snapshot is in
-        if let Some(cmd) = self.state.keyboard_startup_command() {
-            self.worker.send(cmd);
-        }
+        let startup = [self.state.backlight_startup_command(), self.state.keyboard_startup_command()];
+        startup.into_iter().flatten().for_each(|cmd| self.worker.send(cmd));
         if got_snapshot && !self.visible && !self.startup_trimmed {
             self.startup_trimmed = true;
             trim_working_set();
