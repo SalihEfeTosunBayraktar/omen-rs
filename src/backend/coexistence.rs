@@ -1,5 +1,5 @@
 use crate::config::app_config::CoexistenceConfig;
-use crate::hardware::bios_trait::CoexistenceDetector;
+use crate::backend::CoexistenceDetector;
 use crate::model::telemetry::{CoexistenceProcess, CoexistenceStats};
 
 const EXE_SUFFIX: &str = ".exe";
@@ -111,7 +111,7 @@ fn inspect_entry(
     entry: &windows::Win32::System::Diagnostics::ToolHelp::PROCESSENTRY32W,
     bytes_per_mb: f64,
 ) -> Option<CoexistenceProcess> {
-    let name = crate::hardware::win32_sysinfo::decode_wide_nul(&entry.szExeFile);
+    let name = crate::backend::win32_sysinfo::decode_wide_nul(&entry.szExeFile);
     let is_conflict = detector.classify_process(&name)?;
     let pid = entry.th32ProcessID;
     let working_set_mb = query_process_working_set_mb(pid, bytes_per_mb);

@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use crate::hardware::autostart::AutostartStore;
+use crate::backend::autostart::AutostartStore;
 use crate::model::error::HardwareError;
 
 #[derive(Debug, Default)]

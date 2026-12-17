@@ -2,8 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::autostart_config::AutostartConfig;
 use crate::config::fan_curve_config::FanCurveSection;
-use crate::config::flyout_config::FlyoutConfig;
-use crate::config::memory_config::MemoryConfig;
+use crate::config::shell_config::ShellConfig;
 use crate::config::wmi_config::WmiConfig;
 use crate::model::error::ConfigError;
 use crate::model::hardware::{GpuPowerPreset, ThermalPolicyVersion, ThermalProfile};
@@ -20,9 +19,7 @@ pub struct AppConfig {
     pub thermal_policy: ThermalPolicyConfig,
     pub gpu_power_presets: GpuPowerPresetsConfig,
     pub coexistence: CoexistenceConfig,
-    pub memory: MemoryConfig,
-    #[serde(default)]
-    pub flyout: FlyoutConfig,
+    pub shell: ShellConfig,
     pub autostart: AutostartConfig,
     pub defaults: DefaultUserPrefs,
     pub fan_curve: FanCurveSection,
@@ -47,14 +44,9 @@ pub struct AppMetadata {
     pub cli_show_flag: String,
     pub cli_boot_safe_flag: String,
     pub tab_main: String,
-    pub tab_dashboard: String,
-    pub tab_thermal: String,
     pub tab_manual: String,
     pub tab_curve: String,
-    pub tab_coexistence: String,
     pub tab_settings: String,
-    pub windows_font_path: String,
-    pub windows_mono_font_path: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -62,12 +54,8 @@ pub struct PollingConfig {
     pub telemetry_interval_ms: u64,
     pub hardware_interval_ms: u64,
     pub coexistence_interval_ms: u64,
-    pub history_capacity: usize,
     pub min_refresh_ms: u64,
     pub max_refresh_ms: u64,
-    pub ui_min_refresh_ms: u64,
-    pub ui_max_refresh_ms: u64,
-    pub ui_refresh_step_ms: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -190,15 +178,12 @@ impl AppConfig {
                 "fan fallback min/max levels violate forbidden range".into(),
             ));
         }
-        if self.polling.history_capacity == 0 || self.coexistence.bytes_per_mb <= 0.0 {
-            return Err(ConfigError::Validation(
-                "history_capacity and bytes_per_mb must be positive".into(),
-            ));
+        if self.coexistence.bytes_per_mb <= 0.0 {
+            return Err(ConfigError::Validation("bytes_per_mb must be positive".into()));
         }
         self.thermal_guard.validate()?;
         self.fan_curve.validate()?;
-        self.memory.validate()?;
-        self.flyout.validate()?;
+        self.shell.validate()?;
         self.autostart.validate()?;
         Ok(())
     }

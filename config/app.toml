@@ -16,25 +16,16 @@ cli_minimized_flag = "--minimized"
 cli_show_flag = "--show"
 cli_boot_safe_flag = "--apply-boot-safe"
 tab_main = "main"
-tab_dashboard = "dashboard"
-tab_thermal = "thermal"
 tab_manual = "manual"
 tab_curve = "curve"
-tab_coexistence = "coexistence"
 tab_settings = "settings"
-windows_font_path = "C:\\Windows\\Fonts\\segoeui.ttf"
-windows_mono_font_path = "C:\\Windows\\Fonts\\consola.ttf"
 
 [polling]
 telemetry_interval_ms = 1000
 hardware_interval_ms = 2000
 coexistence_interval_ms = 5000
-history_capacity = 120
 min_refresh_ms = 250
 max_refresh_ms = 10000
-ui_min_refresh_ms = 500
-ui_max_refresh_ms = 5000
-ui_refresh_step_ms = 250
 
 [watchdog]
 keepalive_interval_secs = 45
@@ -169,16 +160,15 @@ ogh_services = [
 ]
 bytes_per_mb = 1048576.0
 
-[memory]
-trim_on_startup_secs = 2
+[shell]
+toggle_guard_ms = 300
+tray_retry_initial_ms = 1000
+tray_retry_max_ms = 30000
+worker_join_timeout_ms = 1500
+paint_retry_max = 3
 trim_on_hide = true
-hidden_trim_interval_secs = 60
-restore_redraw_frames = 4
-
-[flyout]
-dismiss_grace_ms = 250
-unfocused_timeout_ms = 650
-reopen_debounce_ms = 260
+screenshot_scale = 2.0
+screenshot_snapshots = 2
 
 [autostart]
 registry_run_subkey = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"

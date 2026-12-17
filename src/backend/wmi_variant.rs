@@ -10,7 +10,7 @@ use windows::Win32::System::Ole::{
 use windows::Win32::System::Variant::{VT_ARRAY, VT_UI1};
 use windows::Win32::System::Wmi::IWbemClassObject;
 
-use crate::hardware::wmi_com::map_win_error;
+use crate::backend::wmi_com::map_win_error;
 use crate::model::error::HardwareError;
 
 // Bayt dilimini SAFEARRAY(VT_UI1) VARIANT nesnesine çevirir / Packs bytes into SAFEARRAY(VT_UI1)

@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::config::AutostartConfig;
-use crate::hardware::autostart::{AutostartStore, RegistryAutostartStore};
-pub use crate::hardware::task_scheduler_xml::{
+use crate::backend::autostart::{AutostartStore, RegistryAutostartStore};
+pub use crate::backend::task_scheduler_xml::{
     build_boot_safe_task_xml, build_logon_task_xml, encode_utf16le_with_bom, parse_command_line,
     xml_escape,
 };

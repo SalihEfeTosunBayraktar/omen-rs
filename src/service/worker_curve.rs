@@ -2,13 +2,13 @@ use std::time::Instant;
 
 use crate::config::app_config::FanSafetyConfig;
 use crate::config::AppConfig;
-use crate::hardware::{BiosTransport, CoexistenceDetector, TelemetryProvider};
+use crate::backend::{BiosTransport, CoexistenceDetector, TelemetryProvider};
 use crate::model::error::ServiceError;
 use crate::model::fan_curve::FanCurveConfig;
 use crate::model::hardware::FanMode;
 use crate::service::curve_evaluator::{sanitize_curve, select_sensor_temp, CurveEvaluator};
 use crate::service::MonitorService;
-use crate::ui::worker_protocol::WorkerCommand;
+use crate::service::worker_protocol::WorkerCommand;
 
 // Arka plan iş parçacığının aktif fan eğrisi durumu / Background worker active fan curve state
 #[derive(Debug, Default)]

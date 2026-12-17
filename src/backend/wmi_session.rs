@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use windows::Win32::System::Wmi::IWbemServices;
 
-use crate::hardware::wmi_com::{connect_wmi_namespace, ComGuard};
+use crate::backend::wmi_com::{connect_wmi_namespace, ComGuard};
 use crate::model::error::HardwareError;
 
 // İş parçacığı yerel kalıcı COM/WMI oturum havuzu / Thread-local persistent COM/WMI session cache

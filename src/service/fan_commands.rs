@@ -2,8 +2,8 @@ use std::thread;
 use std::time::Duration;
 
 use crate::config::AppConfig;
-use crate::hardware::bios_trait::BiosTransport;
-use crate::hardware::wmi_codec::{build_fan_level_payload, decode_gpu_power};
+use crate::backend::BiosTransport;
+use crate::backend::wmi_codec::{build_fan_level_payload, decode_gpu_power};
 use crate::model::error::{HardwareError, ServiceError};
 use crate::model::hardware::{
     FanMode, GpuPowerPreset, ThermalPolicyVersion, ThermalProfile, WmiOutSize,

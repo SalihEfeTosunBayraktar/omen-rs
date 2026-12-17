@@ -1,8 +1,8 @@
-use crate::hardware::{BiosTransport, CoexistenceDetector, TelemetryProvider};
+use crate::backend::{BiosTransport, CoexistenceDetector, TelemetryProvider};
 use crate::model::error::{HardwareError, ServiceError};
 use crate::model::fan_curve::FanCurveConfig;
-use crate::model::hardware::{FanMode, GpuPowerPreset, ThermalProfile};
-use crate::model::telemetry::{MonitorSnapshot, TelemetrySample};
+use crate::model::hardware::{FanMode, ThermalProfile};
+use crate::model::telemetry::MonitorSnapshot;
 use crate::service::MonitorService;
 
 // Arayüzden arka plan iş parçacığına gönderilen komutlar / Commands dispatched from UI to worker
@@ -29,7 +29,6 @@ pub enum WorkerCommand {
         enabled: bool,
         restore_profile: Option<ThermalProfile>,
     },
-    SetGpuPowerPreset(GpuPowerPreset),
     SetBacklight(bool),
     TerminateOghProcess {
         pid: u32,
@@ -104,7 +103,6 @@ pub fn is_feedback_resolved(
 #[derive(Debug, Clone)]
 pub struct WorkerSnapshot {
     pub monitor: MonitorSnapshot,
-    pub history: Vec<TelemetrySample>,
     pub self_ram_mb: f64,
     pub active_fan_mode: FanMode,
     pub elevated: bool,
@@ -131,7 +129,6 @@ where
 {
     WorkerSnapshot {
         monitor,
-        history: service.history().iter().cloned().collect(),
         self_ram_mb: measure_self_ram_mb(bytes_per_mb),
         active_fan_mode: service.controller().active_mode(),
         elevated,
@@ -159,9 +156,8 @@ pub fn feedback_from_service_error(err: &ServiceError) -> ActionFeedback {
 }
 
 // Geçerli omen-rs sürecinin çalışma kümesi belleğini Win32 API ile ölçer / Zero-overhead Win32 RAM query
-pub use crate::hardware::memory::measure_self_ram_mb;
-pub use crate::ui::worker_curve::evaluate_curve_for_temps;
-pub use crate::ui::worker_startup::StartupApplyConfig;
+pub use crate::backend::memory::measure_self_ram_mb;
+pub use crate::service::worker_curve::evaluate_curve_for_temps;
 
 // Komutun fan modunu değiştiren bir geçiş olup olmadığını belirler / Detects fan-mode transitions
 pub fn is_fan_mode_command(cmd: &WorkerCommand) -> bool {
@@ -230,7 +226,6 @@ where
         WorkerCommand::SetMaxFan { enabled, restore_profile } => {
             ctrl.set_max_fan(enabled, restore_profile.map(|p| (p, on_battery)))
         }
-        WorkerCommand::SetGpuPowerPreset(p) => ctrl.set_gpu_power_preset(p),
         WorkerCommand::SetBacklight(on) => ctrl.set_backlight(on),
         _ => return None,
     };

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use crate::config::app_config::WatchdogConfig;
-use crate::hardware::bios_trait::BiosTransport;
+use crate::backend::BiosTransport;
 use crate::model::error::ServiceError;
 use crate::model::hardware::FanMode;
 use crate::model::watchdog::{WatchdogState, WatchdogTickOutcome};

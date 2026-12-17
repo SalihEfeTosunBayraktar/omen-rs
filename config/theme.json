@@ -19,15 +19,10 @@
       "card": "#1B1824",
       "border": "#322B42",
       "primary": "#FF5C77",
-      "secondary": "#38BDF8",
       "text_primary": "#F7F5FA",
       "text_muted": "#ABA4BC",
-      "success": "#4ADE80",
       "warning": "#FBBF24",
-      "danger": "#FF6B81",
-      "chart_cpu": "#FF5C77",
-      "chart_gpu": "#E879F9",
-      "chart_fan": "#38BDF8"
+      "danger": "#FF6B81"
     },
     "victus_midnight": {
       "is_dark": true,
@@ -36,15 +31,10 @@
       "card": "#1C222D",
       "border": "#2D3646",
       "primary": "#7BB8FF",
-      "secondary": "#34D399",
       "text_primary": "#F3F4F6",
       "text_muted": "#9CA3AF",
-      "success": "#4ADE80",
       "warning": "#FBBF24",
-      "danger": "#FB8585",
-      "chart_cpu": "#38BDF8",
-      "chart_gpu": "#C4B5FD",
-      "chart_fan": "#34D399"
+      "danger": "#FB8585"
     },
     "cyber_violet": {
       "is_dark": true,
@@ -53,15 +43,10 @@
       "card": "#1E1733",
       "border": "#352A54",
       "primary": "#C084FC",
-      "secondary": "#22D3EE",
       "text_primary": "#F5F3FF",
       "text_muted": "#B2A8CE",
-      "success": "#4ADE80",
       "warning": "#FBBF24",
-      "danger": "#FB7185",
-      "chart_cpu": "#22D3EE",
-      "chart_gpu": "#C084FC",
-      "chart_fan": "#34D399"
+      "danger": "#FB7185"
     },
     "emerald_stealth": {
       "is_dark": true,
@@ -70,15 +55,10 @@
       "card": "#162620",
       "border": "#284037",
       "primary": "#34D399",
-      "secondary": "#38BDF8",
       "text_primary": "#ECFDF5",
       "text_muted": "#9BB8AC",
-      "success": "#4ADE80",
       "warning": "#FBBF24",
-      "danger": "#FB8585",
-      "chart_cpu": "#34D399",
-      "chart_gpu": "#38BDF8",
-      "chart_fan": "#A3E635"
+      "danger": "#FB8585"
     },
     "daylight_light": {
       "is_dark": false,
@@ -87,62 +67,49 @@
       "card": "#FFFFFF",
       "border": "#D1D9E6",
       "primary": "#1D4ED8",
-      "secondary": "#066E50",
       "text_primary": "#111827",
       "text_muted": "#4B5563",
-      "success": "#166534",
       "warning": "#92400E",
-      "danger": "#B91C1C",
-      "chart_cpu": "#0369A1",
-      "chart_gpu": "#6D28D9",
-      "chart_fan": "#066E50"
+      "danger": "#B91C1C"
     }
   },
-  "spacing": {
-    "xs": 4.0,
-    "sm": 8.0,
-    "md": 12.0,
-    "lg": 16.0,
-    "xl": 24.0
-  },
-  "radii": {
-    "sm": 4.0,
-    "md": 8.0,
-    "lg": 10.0,
-    "pill": 999.0
-  },
-  "typography": {
-    "heading_lg": 18.0,
-    "heading_md": 15.0,
+  "fonts": {
+    "family": "Segoe UI Variable Text",
+    "icon_family": "Segoe Fluent Icons",
+    "icon_fallback": "Segoe MDL2 Assets",
+    "title": 15.0,
     "body": 13.0,
     "caption": 11.5,
-    "mono_metric": 16.0
+    "value": 15.0,
+    "icon": 14.0
   },
   "layout": {
-    "flyout_width": 404.0,
-    "flyout_margin_px": 12.0,
-    "flyout_header_height": 38.0,
-    "flyout_icon_btn_size": 28.0,
-    "flyout_height_compact": 326.0,
-    "flyout_height_manual": 416.0,
-    "flyout_height_curve_collapsed": 368.0,
-    "flyout_height_curve": 558.0,
-    "flyout_height_settings": 690.0,
-    "flyout_banner_extra_px": 46.0,
-    "bar_height": 8.0,
-    "icon_sm": 15.0,
-    "icon_md": 20.0,
-    "icon_lg": 24.0,
-    "stroke_width": 1.0,
-    "pill_pad_x": 8.0,
-    "pill_pad_y": 3.0,
-    "curve_canvas_height": 142.0,
-    "curve_pad_left": 38.0,
-    "curve_pad_right": 14.0,
-    "curve_pad_top": 24.0,
-    "curve_pad_bottom": 22.0,
-    "curve_node_radius": 5.5,
-    "curve_node_hover_radius": 8.0,
-    "curve_hit_radius": 16.0
+    "flyout_width": 372.0,
+    "padding": 16.0,
+    "gap": 10.0,
+    "corner_radius": 8.0,
+    "control_radius": 6.0,
+    "header_height": 32.0,
+    "row_height": 32.0,
+    "segment_height": 30.0,
+    "telemetry_height": 56.0,
+    "banner_height": 38.0,
+    "slider_height": 24.0,
+    "slider_track": 4.0,
+    "slider_thumb": 8.0,
+    "toggle_width": 40.0,
+    "toggle_height": 20.0,
+    "chip_height": 24.0,
+    "chip_pad": 10.0,
+    "curve_height": 150.0,
+    "curve_pad_left": 32.0,
+    "curve_pad_bottom": 24.0,
+    "curve_pad_top": 16.0,
+    "curve_pad_right": 8.0,
+    "curve_node_radius": 4.5,
+    "curve_hit_radius": 14.0,
+    "logo_size": 18.0,
+    "accent_tint_alpha": 0.16,
+    "stroke": 1.0
   }
 }

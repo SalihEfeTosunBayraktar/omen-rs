@@ -12,7 +12,7 @@ impl WindowsWmiBios {
         Self {
             config,
             #[cfg(windows)]
-            elevated: crate::hardware::wmi_com::is_process_elevated(),
+            elevated: crate::backend::wmi_com::is_process_elevated(),
         }
     }
 }
@@ -26,13 +26,13 @@ mod win_impl {
     };
 
     use super::WindowsWmiBios;
-    use crate::hardware::bios_trait::BiosTransport;
-    use crate::hardware::wmi_codec::{map_return_code, pad_input_payload};
-    use crate::hardware::wmi_com::{get_property, map_win_error, put_property};
-    use crate::hardware::wmi_session::{
+    use crate::backend::BiosTransport;
+    use crate::backend::wmi_codec::{map_return_code, pad_input_payload};
+    use crate::backend::wmi_com::{get_property, map_win_error, put_property};
+    use crate::backend::wmi_session::{
         get_cached_services, get_or_resolve_instance_path, invalidate_cached_session,
     };
-    use crate::hardware::wmi_variant::{
+    use crate::backend::wmi_variant::{
         bytes_to_variant, object_to_variant, u32_to_variant, variant_to_bytes, variant_to_object,
         variant_to_string, variant_to_u32,
     };
@@ -215,7 +215,7 @@ mod win_impl {
 }
 
 #[cfg(not(windows))]
-impl crate::hardware::bios_trait::BiosTransport for WindowsWmiBios {
+impl crate::backend::BiosTransport for WindowsWmiBios {
     fn call_wmi(
         &self,
         _cmd: u32,

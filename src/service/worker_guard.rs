@@ -1,14 +1,14 @@
 use std::time::Instant;
 
 use crate::config::AppConfig;
-use crate::hardware::{BiosTransport, CoexistenceDetector, TelemetryProvider};
+use crate::backend::{BiosTransport, CoexistenceDetector, TelemetryProvider};
 use crate::model::hardware::{FanMode, ThermalProfile};
 use crate::model::telemetry::MonitorSnapshot;
 use crate::model::watchdog::{GuardDecision, ThermalGuardReason};
 use crate::service::MonitorService;
-use crate::ui::worker_curve::WorkerCurveState;
-use crate::ui::worker_protocol::{feedback_from_service_error, ActionFeedback, FeedbackOrigin};
-use crate::ui::worker_startup::{StartupTickContext, WorkerStartupState};
+use crate::service::worker_curve::WorkerCurveState;
+use crate::service::worker_protocol::{feedback_from_service_error, ActionFeedback, FeedbackOrigin};
+use crate::service::worker_startup::{StartupTickContext, WorkerStartupState};
 
 // Termal koruma + açılış uygulaması koordinasyon girdisi / Guard-before-startup step input
 pub struct StartupGuardInput<'a> {

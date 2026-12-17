@@ -1,13 +1,12 @@
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use crate::config::AppConfig;
-use crate::hardware::bios_trait::{BiosTransport, CoexistenceDetector, TelemetryProvider};
+use crate::backend::{BiosTransport, CoexistenceDetector, TelemetryProvider};
 use crate::model::error::{HardwareError, ServiceError};
 use crate::model::hardware::HardwareSnapshot;
-use crate::model::telemetry::{CoexistenceStats, MonitorSnapshot, TelemetrySample};
+use crate::model::telemetry::{CoexistenceStats, MonitorSnapshot};
 use crate::model::watchdog::{GuardDecision, WatchdogTickOutcome};
 use crate::service::fan_controller::FanController;
-use crate::service::ring_buffer::RingBuffer;
 use crate::service::thermal_guard::ThermalGuard;
 use crate::service::watchdog::EcWatchdog;
 
@@ -18,7 +17,6 @@ pub struct MonitorService<B: BiosTransport, T: TelemetryProvider, C: Coexistence
     thermal_guard: ThermalGuard,
     telemetry: T,
     coexistence: C,
-    history: RingBuffer<TelemetrySample>,
     hardware_interval: Duration,
     coexistence_interval: Duration,
     last_hardware_poll: Option<Instant>,
@@ -36,7 +34,6 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> MonitorServ
         config: AppConfig,
         safe_mode: bool,
     ) -> Self {
-        let history = RingBuffer::new(config.polling.history_capacity);
         let watchdog = EcWatchdog::new(&config.watchdog);
         let thermal_guard = ThermalGuard::new(config.thermal_guard.clone());
         let hardware_interval = Duration::from_millis(config.polling.hardware_interval_ms);
@@ -48,7 +45,6 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> MonitorServ
             thermal_guard,
             telemetry,
             coexistence,
-            history,
             hardware_interval,
             coexistence_interval,
             last_hardware_poll: None,
@@ -98,10 +94,6 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> MonitorServ
             .evaluate(cpu_temp, gpu_temp, fan1_rpm, fan2_rpm, active_mode)
     }
 
-    pub fn history(&self) -> &RingBuffer<TelemetrySample> {
-        &self.history
-    }
-
     // Bir sonraki örnekte WMI ve OGH taramalarını hemen yeniler / Forces fresh polls on next sample
     pub fn invalidate_poll_caches(&mut self) {
         self.last_hardware_poll = None;
@@ -140,36 +132,11 @@ impl<B: BiosTransport, T: TelemetryProvider, C: CoexistenceDetector> MonitorServ
         self.watchdog.force_resync(&self.controller, now)
     }
 
-    // Tüm kaynaklardan tek bir anlık görüntü toplar ve geçmişe ekler / Collects combined snapshot
+    // Tüm kaynaklardan tek bir anlık görüntü toplar / Collects combined snapshot
     pub fn sample(&mut self, now: Instant) -> MonitorSnapshot {
-        let timestamp_secs = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        self.sample_with_timestamp(now, timestamp_secs)
-    }
-
-    // Test edilebilir zaman damgasıyla aralıklı önbellekli anlık görüntü toplar / Cadenced snapshot
-    pub fn sample_with_timestamp(&mut self, now: Instant, timestamp_secs: u64) -> MonitorSnapshot {
         let telemetry = self.telemetry.collect_telemetry();
         let coexistence = self.poll_coexistence_if_due(now);
         let (hardware, hardware_error) = self.poll_hardware_if_due(now);
-        let sample = TelemetrySample {
-            timestamp_secs,
-            cpu_usage_percent: telemetry.cpu.usage_percent,
-            cpu_temp_celsius: telemetry.cpu.temp_celsius,
-            gpu_temp_celsius: telemetry
-                .gpu
-                .as_ref()
-                .and_then(|g| g.temp_celsius.map(|v| v as f32)),
-            gpu_util_percent: telemetry
-                .gpu
-                .as_ref()
-                .and_then(|g| g.utilization_percent.map(|v| v as f32)),
-            cpu_fan_rpm: hardware.as_ref().and_then(|h| h.cpu_fan_rpm),
-            gpu_fan_rpm: hardware.as_ref().and_then(|h| h.gpu_fan_rpm),
-        };
-        self.history.push(sample);
         let watchdog_state = self.watchdog.status(self.controller.active_mode(), now);
         let thermal_guard_status = self.thermal_guard.status();
         MonitorSnapshot {

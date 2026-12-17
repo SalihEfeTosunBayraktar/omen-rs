@@ -1,6 +1,6 @@
 use crate::config::AppConfig;
-use crate::hardware::bios_trait::BiosTransport;
-use crate::hardware::wmi_codec::{
+use crate::backend::BiosTransport;
+use crate::backend::wmi_codec::{
     decode_adapter_status, decode_backlight, decode_fan_count_from_types, decode_fan_levels,
     decode_fan_table, decode_gpu_power, decode_max_fan, decode_mux_mode, decode_system_design_data,
 };

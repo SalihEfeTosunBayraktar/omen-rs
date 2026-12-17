@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::config::AutostartConfig;
-pub use crate::hardware::mock_autostart::MockAutostartStore;
+pub use crate::backend::mock_autostart::MockAutostartStore;
 use crate::model::error::HardwareError;
 
 // Enjekte edilebilir oturum açılışı kayıt deposu sözleşmesi / Injectable login autostart store trait

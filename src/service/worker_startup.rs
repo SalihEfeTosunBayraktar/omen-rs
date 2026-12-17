@@ -1,14 +1,14 @@
 use std::time::Instant;
 
 use crate::config::{AppConfig, UserSettings};
-use crate::hardware::{BiosTransport, CoexistenceDetector, TelemetryProvider};
+use crate::backend::{BiosTransport, CoexistenceDetector, TelemetryProvider};
 use crate::model::error::ServiceError;
 use crate::model::fan_curve::FanCurveConfig;
 use crate::model::hardware::{FanMode, SavedFanMode, ThermalProfile};
 use crate::model::telemetry::MonitorSnapshot;
 use crate::service::MonitorService;
-use crate::ui::worker_curve::WorkerCurveState;
-use crate::ui::worker_protocol::{feedback_from_service_error, ActionFeedback};
+use crate::service::worker_curve::WorkerCurveState;
+use crate::service::worker_protocol::{feedback_from_service_error, ActionFeedback};
 
 // Açılış uygulaması değerlendirmesi için adım bağlamı / Tick context for startup auto-apply
 pub struct StartupTickContext<'a> {

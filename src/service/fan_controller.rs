@@ -1,5 +1,5 @@
 use crate::config::AppConfig;
-use crate::hardware::bios_trait::BiosTransport;
+use crate::backend::BiosTransport;
 use crate::model::error::{HardwareError, ServiceError};
 use crate::model::hardware::{
     FanMode, FanTable, GpuPowerPreset, HardwareSnapshot, ThermalPolicyVersion, ThermalProfile,

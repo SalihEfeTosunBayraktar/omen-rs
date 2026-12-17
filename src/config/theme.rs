@@ -3,10 +3,8 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-pub use crate::config::theme_tokens::{
-    LayoutTokens, RadiiTokens, SpacingTokens, TypographyTokens,
-};
-use crate::config::theme_tokens::validate_dimension_tokens;
+pub use crate::config::theme_tokens::{FontTokens, LayoutTokens};
+use crate::config::theme_tokens::validate_tokens;
 use crate::model::error::ConfigError;
 
 // Çoklu tema tasarım belirteçleri / Multi-theme design tokens loaded from config/theme.json
@@ -17,9 +15,7 @@ pub struct ThemeConfig {
     #[serde(default)]
     pub aliases: BTreeMap<String, String>,
     pub themes: BTreeMap<String, ThemePalette>,
-    pub spacing: SpacingTokens,
-    pub radii: RadiiTokens,
-    pub typography: TypographyTokens,
+    pub fonts: FontTokens,
     pub layout: LayoutTokens,
 }
 
@@ -31,15 +27,10 @@ pub struct ThemePalette {
     pub card: String,
     pub border: String,
     pub primary: String,
-    pub secondary: String,
     pub text_primary: String,
     pub text_muted: String,
-    pub success: String,
     pub warning: String,
     pub danger: String,
-    pub chart_cpu: String,
-    pub chart_gpu: String,
-    pub chart_fan: String,
 }
 
 const HEX_COLOR_LEN: usize = 7;
@@ -65,7 +56,7 @@ impl ThemeConfig {
         for palette in self.themes.values() {
             validate_palette(palette)?;
         }
-        validate_dimension_tokens(&self.spacing, &self.typography, &self.layout)
+        validate_tokens(&self.fonts, &self.layout)
     }
 
     // Takma adları ve büyük/küçük harf farkını çözerek kanonik tema kimliğini döndürür / Resolves aliases to canonical theme ID
@@ -173,15 +164,10 @@ fn validate_palette(palette: &ThemePalette) -> Result<(), ConfigError> {
         &palette.card,
         &palette.border,
         &palette.primary,
-        &palette.secondary,
         &palette.text_primary,
         &palette.text_muted,
-        &palette.success,
         &palette.warning,
         &palette.danger,
-        &palette.chart_cpu,
-        &palette.chart_gpu,
-        &palette.chart_fan,
     ];
     for hex in colors {
         if !is_valid_hex_color(hex) {

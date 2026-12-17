@@ -85,18 +85,6 @@ impl CoexistenceStats {
     }
 }
 
-// Grafik geçmişi için tekil zaman noktası / Single rolling history sample for charts
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct TelemetrySample {
-    pub timestamp_secs: u64,
-    pub cpu_usage_percent: f32,
-    pub cpu_temp_celsius: Option<f32>,
-    pub gpu_temp_celsius: Option<f32>,
-    pub gpu_util_percent: Option<f32>,
-    pub cpu_fan_rpm: Option<u32>,
-    pub gpu_fan_rpm: Option<u32>,
-}
-
 // Sistem düzeyinde ham telemetri paketi / Raw system telemetry package
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SystemTelemetry {

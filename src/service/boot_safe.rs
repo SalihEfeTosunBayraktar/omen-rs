@@ -1,5 +1,5 @@
 use crate::config::{AppConfig, ConfigBundle};
-use crate::hardware::{BiosTransport, WindowsWmiBios};
+use crate::backend::{BiosTransport, WindowsWmiBios};
 use crate::model::error::ServiceError;
 use crate::model::hardware::{AdapterStatus, ThermalProfile};
 use crate::service::FanController;

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use crate::config::AppConfig;
-use crate::hardware::bios_trait::{BiosTransport, CoexistenceDetector, TelemetryProvider};
+use crate::backend::{BiosTransport, CoexistenceDetector, TelemetryProvider};
 use crate::model::error::HardwareError;
 use crate::model::hardware::WmiOutSize;
 use crate::model::telemetry::{CoexistenceStats, SystemTelemetry};

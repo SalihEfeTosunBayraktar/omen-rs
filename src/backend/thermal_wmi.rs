@@ -42,7 +42,7 @@ impl ThermalWmiReader {
 // Kalıcı oturumlu CPU termal okuma işlevi / Cached-session CPU thermal zone reader
 #[cfg(windows)]
 pub fn read_cpu_thermal_celsius(config: &WmiConfig) -> Option<f32> {
-    use crate::hardware::wmi_session::{get_cached_services, invalidate_cached_session};
+    use crate::backend::wmi_session::{get_cached_services, invalidate_cached_session};
 
     let ns = &config.perf_namespace;
     let first = get_cached_services(ns)
@@ -73,8 +73,8 @@ mod win_impl {
 
     use super::{convert_thermal_zone_celsius, WQL_LANGUAGE};
     use crate::config::wmi_config::WmiConfig;
-    use crate::hardware::wmi_com::get_property;
-    use crate::hardware::wmi_variant::{variant_to_string, variant_to_u32};
+    use crate::backend::wmi_com::get_property;
+    use crate::backend::wmi_variant::{variant_to_string, variant_to_u32};
 
     pub(super) fn query_thermal_zones(
         services: &IWbemServices,

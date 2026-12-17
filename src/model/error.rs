@@ -56,3 +56,14 @@ pub enum ConfigError {
     #[error("invalid configuration value: {0}")]
     Validation(String),
 }
+
+// Native window, Direct2D or DirectWrite failures in the flyout shell
+#[derive(Debug, Error)]
+#[error("ui error: {0}")]
+pub struct UiError(pub String);
+
+impl UiError {
+    pub fn win(what: &str, err: impl std::fmt::Display) -> Self {
+        Self(format!("{what} failed: {err}"))
+    }
+}

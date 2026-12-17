@@ -2,9 +2,9 @@ use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
 use nvml_wrapper::Nvml;
 
 use crate::config::AppConfig;
-use crate::hardware::bios_trait::TelemetryProvider;
-use crate::hardware::thermal_wmi::ThermalWmiReader;
-use crate::hardware::win32_sysinfo::{
+use crate::backend::TelemetryProvider;
+use crate::backend::thermal_wmi::ThermalWmiReader;
+use crate::backend::win32_sysinfo::{
     compute_cpu_usage_pct, read_cpu_brand, read_cpu_times, read_hostname, read_memory_usage_mb,
     read_os_version, CpuTimesSample,
 };

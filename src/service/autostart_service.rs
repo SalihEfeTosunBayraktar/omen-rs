@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use crate::config::AutostartConfig;
-use crate::hardware::autostart::{
+use crate::backend::autostart::{
     build_autostart_command, AutostartStore, RegistryAutostartStore,
 };
-use crate::hardware::task_scheduler::TaskSchedulerAutostartStore;
+use crate::backend::task_scheduler::TaskSchedulerAutostartStore;
 use crate::model::error::HardwareError;
 
 // Oturum açılışı otomatik başlatma iş mantığı katmanı / Login autostart orchestration service

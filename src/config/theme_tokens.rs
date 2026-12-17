@@ -2,99 +2,70 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::error::ConfigError;
 
-// Boşluk tasarım belirteçleri / Spacing design tokens loaded from config/theme.json
+// DirectWrite font families and sizes (DIP)
 #[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct SpacingTokens {
-    pub xs: f32,
-    pub sm: f32,
-    pub md: f32,
-    pub lg: f32,
-    pub xl: f32,
-}
-
-// Köşe yuvarlatma belirteçleri / Border radius design tokens
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct RadiiTokens {
-    pub sm: f32,
-    pub md: f32,
-    pub lg: f32,
-    pub pill: f32,
-}
-
-// Yazı tipi boyut ölçeği belirteçleri / Typography scale tokens
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct TypographyTokens {
-    pub heading_lg: f32,
-    pub heading_md: f32,
+pub struct FontTokens {
+    pub family: String,
+    pub icon_family: String,
+    pub icon_fallback: String,
+    pub title: f32,
     pub body: f32,
     pub caption: f32,
-    pub mono_metric: f32,
+    pub value: f32,
+    pub icon: f32,
 }
 
-// Tepsi açılır penceresi ve fan eğrisi düzen belirteçleri / Tray flyout and curve layout tokens
+// Flyout geometry in DIPs; every size the renderer and hit-testing share lives here
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutTokens {
     pub flyout_width: f32,
-    pub flyout_margin_px: f32,
-    pub flyout_header_height: f32,
-    pub flyout_icon_btn_size: f32,
-    pub flyout_height_compact: f32,
-    pub flyout_height_manual: f32,
-    pub flyout_height_curve_collapsed: f32,
-    pub flyout_height_curve: f32,
-    pub flyout_height_settings: f32,
-    pub flyout_banner_extra_px: f32,
-    pub bar_height: f32,
-    pub icon_sm: f32,
-    pub icon_md: f32,
-    pub icon_lg: f32,
-    pub stroke_width: f32,
-    pub pill_pad_x: f32,
-    pub pill_pad_y: f32,
-    pub curve_canvas_height: f32,
+    pub padding: f32,
+    pub gap: f32,
+    pub corner_radius: f32,
+    pub control_radius: f32,
+    pub header_height: f32,
+    pub row_height: f32,
+    pub segment_height: f32,
+    pub telemetry_height: f32,
+    pub banner_height: f32,
+    pub slider_height: f32,
+    pub slider_track: f32,
+    pub slider_thumb: f32,
+    pub toggle_width: f32,
+    pub toggle_height: f32,
+    pub chip_height: f32,
+    pub chip_pad: f32,
+    pub curve_height: f32,
     pub curve_pad_left: f32,
-    pub curve_pad_right: f32,
-    pub curve_pad_top: f32,
     pub curve_pad_bottom: f32,
+    pub curve_pad_top: f32,
+    pub curve_pad_right: f32,
     pub curve_node_radius: f32,
-    pub curve_node_hover_radius: f32,
     pub curve_hit_radius: f32,
+    pub logo_size: f32,
+    pub accent_tint_alpha: f32,
+    pub stroke: f32,
 }
 
-// Temel ölçü belirteçlerinin pozitif olduğunu doğrular / Ensures core dimension tokens are positive
-pub fn validate_dimension_tokens(
-    spacing: &SpacingTokens,
-    typography: &TypographyTokens,
-    layout: &LayoutTokens,
-) -> Result<(), ConfigError> {
-    if spacing.md <= 0.0
-        || typography.body <= 0.0
-        || layout.bar_height <= 0.0
-        || layout.stroke_width <= 0.0
-        || layout.curve_canvas_height <= 0.0
-    {
+pub fn validate_tokens(fonts: &FontTokens, layout: &LayoutTokens) -> Result<(), ConfigError> {
+    let font_ok = !fonts.family.trim().is_empty()
+        && !fonts.icon_family.trim().is_empty()
+        && [fonts.title, fonts.body, fonts.caption, fonts.value, fonts.icon]
+            .iter()
+            .all(|v| *v > 0.0);
+    let sizes = [
+        layout.flyout_width,
+        layout.padding,
+        layout.row_height,
+        layout.segment_height,
+        layout.telemetry_height,
+        layout.banner_height,
+        layout.curve_height,
+        layout.stroke,
+    ];
+    if !font_ok || sizes.iter().any(|v| *v <= 0.0) {
         return Err(ConfigError::Validation(
-            "spacing, typography, and layout tokens must be positive".into(),
-        ));
-    }
-    validate_flyout_tokens(layout)
-}
-
-// Tepsi açılır penceresi düzen belirteçlerinin pozitifliğini doğrular / Validates positive flyout tokens
-fn validate_flyout_tokens(layout: &LayoutTokens) -> Result<(), ConfigError> {
-    if layout.flyout_width <= 0.0
-        || layout.flyout_margin_px <= 0.0
-        || layout.flyout_header_height <= 0.0
-        || layout.flyout_icon_btn_size <= 0.0
-        || layout.flyout_height_compact <= 0.0
-        || layout.flyout_height_manual <= 0.0
-        || layout.flyout_height_curve_collapsed <= 0.0
-        || layout.flyout_height_curve <= 0.0
-        || layout.flyout_height_settings <= 0.0
-        || layout.flyout_banner_extra_px <= 0.0
-    {
-        return Err(ConfigError::Validation(
-            "flyout layout tokens must be positive".into(),
+            "theme fonts and layout tokens must be positive".into(),
         ));
     }
     Ok(())

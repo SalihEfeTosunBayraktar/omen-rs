@@ -1,8 +1,8 @@
-use crate::hardware::coexistence::strip_exe_suffix;
-use crate::hardware::{BiosTransport, CoexistenceDetector, ProcessTerminator, TelemetryProvider};
+use crate::backend::coexistence::strip_exe_suffix;
+use crate::backend::{BiosTransport, CoexistenceDetector, ProcessTerminator, TelemetryProvider};
 use crate::model::error::HardwareError;
 use crate::service::MonitorService;
-use crate::ui::worker_protocol::{ActionFeedback, FeedbackOrigin, WorkerCommand};
+use crate::service::worker_protocol::{ActionFeedback, FeedbackOrigin, WorkerCommand};
 
 // OGH süreç sonlandırma komutunu işler; yalnız hata varsa geri bildirim döner / Dispatches OGH kill commands
 pub fn dispatch_coexistence_command<B, T, C>(
